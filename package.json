@@ -1,0 +1,30 @@
+{
+  "name": "fadeout",
+  "version": "1.0.0",
+  "description": "A last-one-standing paint duel in a hill camp at sunset",
+  "main": "index.html",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/backslashcoder/fadeout.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/backslashcoder/fadeout/issues"
+  },
+  "homepage": "https://github.com/backslashcoder/fadeout#readme",
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  },
+  "type": "module"
+}

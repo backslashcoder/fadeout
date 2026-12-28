@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fadeout</title>
+<meta name="claude:search" content="Fadeout is a 3D third-person paintball game for the phone browser. The player hides behind rocks, trees and tents in a hilly forest camp at sunset and hunts three computer players. Everyone has three lives, and a shrinking circle drains the colour from everything outside it. Similar to a small battle royale or hide-and-seek shooter; plays with touch sticks or keyboard and mouse.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b1a20">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Saira+Extra+Condensed:wght@800&display=swap">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Fadeout game view"></canvas>
+<canvas id="goo" aria-hidden="true"></canvas>
+
+<div id="hud" hidden>
+  <div id="me"><div id="lives" role="img" aria-label="3 lives left"></div><ul id="rivals"></ul></div>
+  <div id="circle"><b id="clock"></b><span id="say"></span></div>
+  <div id="corner"><canvas id="map" width="220" height="220" aria-label="Map of the circle"></canvas><button id="bPause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14"/></svg></button></div>
+  <ol id="feed" aria-live="polite"></ol>
+  <div id="cross"><i></i><i></i><i></i><i></i></div><div id="tick" hidden></div><div id="blocked" hidden>Blocked</div>
+  <div id="from" hidden><svg viewBox="0 0 200 200"><path d="M70 22 A84 84 0 0 1 130 22 L122 38 A66 66 0 0 0 78 38Z"/></svg></div>
+  <div id="big" role="status"></div>
+  <div id="ammo"><b id="mag">20</b><span id="res">40</span><div id="loading"><i></i></div></div>
+  <div id="pad">
+    <button id="bFire" aria-label="Fire"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>
+    <button id="bJump" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M5 13l7-7 7 7M5 19l7-7 7 7"/></svg></button>
+    <button id="bCrouch" aria-label="Crouch"><svg viewBox="0 0 24 24"><path d="M5 6l7 7 7-7M5 19h14"/></svg></button>
+    <button id="bBalloon" aria-label="Throw paint balloon"><svg viewBox="0 0 24 24"><path d="M12 3c4 0 7 3.200 7 7.200 0 4.200-4 7.800-7 7.800s-7-3.600-7-7.800C5 6.200 8 3 12 3zM12 18l-2 3h4z"/></svg><em id="lobs">2</em></button>
+    <button id="bReload" aria-label="Reload"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.200-5.100M19 3v5h-5"/></svg></button>
+  </div>
+  <div id="stick" hidden><div id="knob"></div></div>
+</div>
+
+<section id="menu" class="screen" hidden>
+  <div class="panel">
+    <h1 id="word" aria-label="Fadeout"></h1>
+    <p>Three lives. One camp. The colour is running out, so be the last one left in it.</p>
+    <form id="form" autocomplete="off">
+      <div class="field"><label for="name">Name</label><input id="name" maxlength="12" value="You"></div>
+      <div class="field"><span id="cl">Paint</span><div id="colors" role="group" aria-labelledby="cl"></div></div>
+      <div class="field"><span id="sl">Rivals</span><div class="seg" id="skill" role="group" aria-labelledby="sl"><button type="button" data-v="0.2">Easy</button><button type="button" data-v="0.42">Normal</button><button type="button" data-v="0.78">Hard</button></div></div>
+      <button class="go" id="play">Play</button>
+    </form>
+    <p id="help"></p>
+  </div>
+</section>
+
+<section id="pause" class="screen" hidden>
+  <div class="panel">
+    <h2>Paused</h2>
+    <div class="field"><label for="sens">Aim speed</label><input id="sens" type="range" min="0.4" max="2" step="0.1" value="1"></div>
+    <div class="field"><span id="ql">Picture</span><div class="seg" id="quality" role="group" aria-labelledby="ql"><button type="button" data-v="High">High</button><button type="button" data-v="Medium">Medium</button><button type="button" data-v="Low">Low</button></div></div>
+    <div class="field"><span id="nl">Sound</span><div class="seg" id="snd" role="group" aria-labelledby="nl"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+    <button class="go" id="resume">Keep playing</button><button class="alt" id="leave">Leave match</button>
+  </div>
+</section>
+
+<section id="end" class="screen" hidden>
+  <div class="panel">
+    <h2 id="endT"></h2><p id="endP"></p>
+    <ol id="board"></ol>
+    <button class="go" id="again">Play again</button><button class="alt" id="watch">Watch the rest</button><button class="alt" id="home">Change setup</button>
+  </div>
+</section>
+<div id="load"><b>Fadeout</b><span id="loadS">Pitching the tents</span></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
