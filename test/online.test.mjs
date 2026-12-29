@@ -47,7 +47,7 @@ const duel = (compensate) => {
     r.opts.bots = 0; r.start(); const g = r.match; clock = 0.0001;
     const spot = (i, x, z) => { const p = g.players[i]; p.x = x; p.z = z; p.y = map.height(x, z); };
     spot(0, -4, 7); spot(1, 5, 7);
-    const apart = []; // in the compensated run the target is revived by hand, which counts as a correction let hits = 0, shots = 0, total = 0;
+    const apart = []; let hits = 0, shots = 0, total = 0;
     for (let i = 0; i < 60 * 25; i++) {
       clock += TICK; wires.forEach((f) => f());
       for (const c of [a, b]) {
