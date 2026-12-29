@@ -2,7 +2,7 @@
 
 A last-one-standing paint duel in a hill camp at sunset, played in the phone browser. Three lives each, and a circle that drains the colour from everything outside it.
 
-This is the first playable version: you against three computer players. Playing with friends comes next.
+Play with up to 8 friends through a room link, or practise against bots.
 
 ## Run it
 
@@ -13,7 +13,30 @@ npm install
 npm run dev
 ```
 
-Open the address marked **Network** on a phone that is on the same Wi-Fi, or the **Local** one on the computer. `npm run build` writes the finished site to `dist`, and `npm test` plays 16 whole matches between bots to check the rules.
+Open the address marked **Network** on a phone that is on the same Wi-Fi, or the **Local** one on the computer. `npm run build` writes the finished site to `dist`, and `npm test` checks the rules with whole bot matches, and online play over a pretend bad connection.
+
+`npm run dev` gives you practice only. To try rooms on your own Wi-Fi, run `npm run online` and open `http://<your computer's address>:8787` on each phone.
+
+## Put it online, free
+
+The game runs on Cloudflare's free plan: the pages, plus one small room server per group of friends.
+
+From the Cloudflare dashboard, import this GitHub repository as a Worker with build command `npm run build` and deploy command `npx wrangler deploy`. After that, every push to `main` updates the game. Or from this folder:
+
+```
+npx wrangler login
+npm run deploy
+```
+
+Either way you get an address ending in `workers.dev`. Open it, choose **Play with friends**, create a room and send the link.
+
+## How online play works
+
+- The server runs the match and decides every hit (`server/room.js`). Phones send what your thumbs do, never where you are.
+- Your own player moves at once and is quietly corrected if the server disagrees (`src/net.js`).
+- Shots are judged against what the shooter could see, up to 0.35 seconds back, so nobody has to aim ahead for lag.
+- If someone drops out, a bot plays for them. Their place is kept for 3 minutes.
+- Nothing is stored. A room disappears once everyone has left.
 
 ## Controls
 
@@ -47,6 +70,8 @@ The game always plays sideways. If a phone or app keeps the page upright, `src/s
 | `src/post.js` | Glow, sun rays, colour, and automatic resolution |
 | `src/stage.js` | Sideways layout and full screen |
 | `src/input.js`, `src/hud.js`, `src/audio.js` | Controls, screens and sound |
+| `src/net.js`, `src/wire.js` | The phone's side of online play, and the messages both sides share |
+| `server/room.js`, `server/worker.js` | Rooms and online matches, and the part that plugs them into Cloudflare |
 | `src/main.js` | Puts it together |
 
-`config`, `util`, `map`, `sim` and `bots` have no graphics or browser code, so the online server can run the same rules.
+`config`, `util`, `map`, `sim` and `bots` have no graphics or browser code, so the server runs exactly the same rules.

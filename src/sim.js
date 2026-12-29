@@ -11,6 +11,8 @@ export class Match {
     this.rand = rng(seed * 7919 + 3);
     this.time = 0;
     this.over = false;
+    this.replica = false; // true on a phone in an online match: it shows and predicts, the server decides
+    this.quiet = false; // true while past moves are being replayed
     this.winner = null;
     this.events = []; // read and emptied by whoever is drawing or broadcasting
     this.shots = [];
@@ -26,12 +28,12 @@ export class Match {
         x: s.x, y: map.height(s.x, s.z), z: s.z, vx: 0, vy: 0, vz: 0, yaw: atan2(s.x, s.z), pitch: 0, grounded: true,
         crouch: 0, side: 1, lean: 0, lives: LIVES, state: 'alive', t: 0, protect: 2, fog: 0,
         mag: GUN.mag, reserve: GUN.reserve, cool: 0, reload: 0, balloons: BALLOON.count, throwCool: 0, step: 0, noise: 0,
-        hits: 0, fired: 0, place: 0, lastHitBy: null, drip: 0,
+        n: i, hits: 0, fired: 0, place: 0, lastHitBy: null, drip: 0,
       };
     });
     this.players.forEach((p) => { p.input.yaw = p.yaw; });
   }
-  emit(type, data) { this.events.push({ type, ...data }); }
+  emit(type, data) { if (!this.quiet) this.events.push({ type, ...data }); }
   get alive() { return this.players.filter((p) => p.state !== 'out'); }
 
   /* ---------- the shrinking circle ---------- */
@@ -112,7 +114,7 @@ export class Match {
     const c = cos(p.yaw), s = sin(p.yaw);
     // near something solid and standing still: tuck in, and lean out to shoot
     const f = forward(p.yaw, 0);
-    if (((p.id + Math.round(this.time * 60)) % 6) === 0) {
+    if (++p.n % 6 === 0) {
       const y = p.y + 0.7, w = this.map.raycast([p.x, y, p.z], f, 1.7, { tents: false, ground: false });
       p.cover = !!w;
       if (w) {
@@ -182,11 +184,13 @@ export class Match {
     if (I.balloon && p.balloons > 0 && !p.throwCool) {
       p.balloons--; p.throwCool = 0.8; p.noise = 12; p.protect = 0;
       const f = forward(p.yaw, clamp(p.pitch + 0.34, -0.6, 1.1)), e = this.eye(p);
-      this.shots.push({ id: this.nextShot++, owner: p.id, color: p.color, balloon: true, x: e[0] + f[0] * 0.5, y: e[1] + 0.1, z: e[2] + f[2] * 0.5, vx: f[0] * BALLOON.speed + p.vx * 0.5, vy: f[1] * BALLOON.speed, vz: f[2] * BALLOON.speed + p.vz * 0.5, life: 5 });
-      this.emit('throw', { id: p.id });
+      const q = { id: this.nextShot++, owner: p.id, lag: p.lag || 0, color: p.color, balloon: true, x: e[0] + f[0] * 0.5, y: e[1] + 0.1, z: e[2] + f[2] * 0.5, vx: f[0] * BALLOON.speed + p.vx * 0.5, vy: f[1] * BALLOON.speed, vz: f[2] * BALLOON.speed + p.vz * 0.5, life: 5 };
+      if (!this.quiet) this.shots.push(q);
+      this.emit('throw', { id: p.id, q });
     }
   }
   shoot(p, o, spread) {
+    if (this.quiet) return;
     let d = forward(p.yaw, p.pitch);
     const a = p.input.aim;
     if (a) { // where the crosshair points in the world
@@ -200,8 +204,9 @@ export class Match {
     const c = cos(p.yaw), s = sin(p.yaw), r = g();
     d = [d[0] + c * r, d[1] + g(), d[2] - s * r];
     const l = hypot(...d);
-    this.shots.push({ id: this.nextShot++, owner: p.id, color: p.color, x: o[0], y: o[1], z: o[2], vx: (d[0] / l) * GUN.speed, vy: (d[1] / l) * GUN.speed, vz: (d[2] / l) * GUN.speed, life: 2.2, through: 0 });
-    this.emit('shot', { id: p.id, at: o });
+    const q = { id: this.nextShot++, owner: p.id, lag: p.lag || 0, color: p.color, x: o[0], y: o[1], z: o[2], vx: (d[0] / l) * GUN.speed, vy: (d[1] / l) * GUN.speed, vz: (d[2] / l) * GUN.speed, life: 2.2, through: 0 };
+    this.shots.push(q);
+    this.emit('shot', { id: p.id, at: o, q });
   }
   shotTick(q, dt) {
     q.life -= dt;
@@ -211,8 +216,9 @@ export class Match {
     let w = this.map.raycast(o, d, L), hitP = null, part = '', pt = w ? w.t : L;
     for (const p of this.players) {
       if (p.id === q.owner || p.state !== 'alive') continue;
-      if (hypot(p.x - q.x, p.z - q.z) > L + 1.5) continue;
-      for (const [x, y, z, r0, n] of this.parts(p)) {
+      const body = this.past(p, q.lag);
+      if (hypot(body.x - q.x, body.z - q.z) > L + 1.5) continue;
+      for (const [x, y, z, r0, n] of this.parts(body)) {
         const r = r0 + (q.balloon ? 0.12 : 0.02), ex = o[0] - x, ey = o[1] - y, ez = o[2] - z, b = ex * d[0] + ey * d[1] + ez * d[2], c = ex * ex + ey * ey + ez * ez - r * r, k = b * b - c;
         if (k < 0 || (c > 0 && b > 0)) continue;
         const t = max(0, -b - sqrt(k));
@@ -221,6 +227,7 @@ export class Match {
     }
     const at = [o[0] + d[0] * pt, o[1] + d[1] * pt, o[2] + d[2] * pt];
     if (hitP) {
+      if (this.replica) { if (q.balloon) this.burst(q, at, [0, 1, 0]); return false; } // the server says who was hit
       if (q.balloon) this.burst(q, at, [0, 1, 0]);
       else { this.emit('splat', { at, n: d.map((v) => -v), color: q.color, kind: 'player', target: hitP.id, part }); this.hit(hitP, q.owner, 'paint'); }
       return false;
@@ -240,6 +247,7 @@ export class Match {
   burst(q, at, n) {
     const o = [at[0] + n[0] * 0.25, at[1] + n[1] * 0.25, at[2] + n[2] * 0.25];
     this.emit('burst', { at: o, n, color: q.color });
+    if (this.replica) return;
     for (const p of this.players) {
       if (p.state !== 'alive' || p.id === q.owner) continue;
       if (hypot(p.x - o[0], p.y + 0.8 - o[1], p.z - o[2]) < BALLOON.radius && this.parts(p).some((b) => this.map.clear(o, [b[0], b[1], b[2]]))) this.hit(p, q.owner, 'balloon');
@@ -278,28 +286,45 @@ export class Match {
     this.emit('over', { id: this.winner.id });
   }
 
+  // where someone was a moment ago: a shot is judged against what its shooter could see
+  past(p, lag) {
+    if (!lag || !p.trail?.length) return p;
+    const n = p.trail.length, i = n - Math.round(lag * 60);
+    return i >= n ? p : p.trail[max(0, i)];
+  }
+  remember() {
+    for (const p of this.players) {
+      const t = (p.trail ??= []);
+      t.push({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, crouch: p.crouch, lean: p.lean });
+      if (t.length > 24) t.shift();
+    }
+  }
+  playerTick(p, dt) {
+    if (p.state === 'out') return;
+    if (p.state === 'down') { p.t -= dt; this.move(p, dt); if (p.t <= 0 && !this.replica) this.finish(p); return; }
+    p.protect = max(0, p.protect - dt);
+    this.move(p, dt);
+    if (this.over) return;
+    this.weapon(p, dt);
+    if (this.outside(p)) {
+      p.fog += dt;
+      if (p.fog > FOG_GRACE && !this.replica) this.hit(p, null, 'fog');
+    } else p.fog = max(0, p.fog - dt * 2);
+    if (this.replica) return;
+    for (const c of this.crates) {
+      if (c.back > 0 || hypot(c.x - p.x, c.z - p.z) > 1.1) continue;
+      if (p.reserve >= GUN.maxReserve && p.balloons >= BALLOON.max) continue;
+      p.reserve = min(GUN.maxReserve, p.reserve + 30); p.balloons = min(BALLOON.max, p.balloons + 1); c.back = 40;
+      this.emit('pickup', { id: p.id, crate: c.id });
+    }
+  }
+  // players marked `online` are moved by the server as their own commands arrive
   step(dt) {
     this.time += dt;
     if (!this.over) this.zoneTick(dt);
-    for (const p of this.players) {
-      if (p.state === 'out') continue;
-      if (p.state === 'down') { p.t -= dt; this.move(p, dt); if (p.t <= 0) this.finish(p); continue; }
-      p.protect = max(0, p.protect - dt);
-      this.move(p, dt);
-      if (this.over) continue;
-      this.weapon(p, dt);
-      if (this.outside(p)) {
-        p.fog += dt;
-        if (p.fog > FOG_GRACE) this.hit(p, null, 'fog');
-      } else p.fog = max(0, p.fog - dt * 2);
-      for (const c of this.crates) {
-        if (c.back > 0 || hypot(c.x - p.x, c.z - p.z) > 1.1) continue;
-        if (p.reserve >= GUN.maxReserve && p.balloons >= BALLOON.max) continue;
-        p.reserve = min(GUN.maxReserve, p.reserve + 30); p.balloons = min(BALLOON.max, p.balloons + 1); c.back = 40;
-        this.emit('pickup', { id: p.id, crate: c.id });
-      }
-    }
+    for (const p of this.players) if (!p.online) this.playerTick(p, dt);
     for (const c of this.crates) c.back = max(0, c.back - dt);
-    this.shots = this.shots.filter((q) => this.shotTick(q, dt));
+    this.flyShots(dt);
   }
+  flyShots(dt) { this.shots = this.shots.filter((q) => this.shotTick(q, dt)); }
 }

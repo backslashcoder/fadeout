@@ -44,18 +44,40 @@
     <p id="intro">Three lives. One camp. The colour is running out, so be the last one left in it.</p>
     <form id="form" autocomplete="off">
       <div class="field"><label for="name">Name</label><input id="name" maxlength="12" value="You"></div>
-      <div class="field"><span id="cl">Paint</span><div id="colors" role="group" aria-labelledby="cl"></div></div>
+      <div class="field paint"><span id="cl">Paint</span><div id="colors" role="group" aria-labelledby="cl"></div></div>
       <div class="field"><span id="sl">Rivals</span><div class="seg" id="skill" role="group" aria-labelledby="sl"><button type="button" data-v="0.2">Easy</button><button type="button" data-v="0.42">Normal</button><button type="button" data-v="0.78">Hard</button></div></div>
+      <button class="go" type="button" id="friends" hidden>Play with friends</button>
       <button class="go" id="play">Play</button>
     </form>
     <p id="help"></p>
   </div>
 </section>
 
+<section id="join" class="screen" hidden>
+  <div class="panel">
+    <h2>Play with friends</h2>
+    <p id="joinP" role="status"></p>
+    <button class="go" id="create">Create a room</button>
+    <form id="codeForm" autocomplete="off"><label for="code">Or enter a room code</label><input id="code" maxlength="5" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><button class="alt" id="joinGo">Join</button></form>
+    <button class="alt" id="joinBack">Back</button>
+  </div>
+</section>
+
+<section id="room" class="screen" hidden>
+  <div class="panel">
+    <div id="invite"><p>Room code</p><h2 id="roomCode"></h2><p id="roomP">Send the link. Friends tap it and they are in.</p>
+      <a class="go" id="whats" target="_blank" rel="noopener">Send on WhatsApp</a><button class="alt" id="copy">Copy link</button><button class="alt" id="roomLeave">Leave room</button></div>
+    <div id="crew"><ol id="people"></ol>
+      <div id="hostBox"><div class="field"><span id="btl">Bots</span><div class="dial" id="botDial" role="group" aria-labelledby="btl"><button type="button" aria-label="Fewer bots">−</button><output></output><button type="button" aria-label="More bots">+</button></div></div>
+      <div class="field"><span id="bsl">Bot skill</span><div class="seg" id="botSkill" role="group" aria-labelledby="bsl"><button type="button" data-v="0.2">Easy</button><button type="button" data-v="0.42">Normal</button><button type="button" data-v="0.78">Hard</button></div></div></div>
+      <button class="go" id="roomGo">Start</button><p id="roomWait" role="status"></p></div>
+  </div>
+</section>
+
 <section id="pause" class="screen" hidden>
   <button class="fs" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Full screen</span></button>
   <div class="panel">
-    <h2>Paused</h2>
+    <h2 id="pauseT">Paused</h2>
     <div class="field"><span id="al">Aim speed</span><div class="dial" id="sens" role="group" aria-labelledby="al"><button type="button" aria-label="Slower">−</button><output></output><button type="button" aria-label="Faster">+</button></div></div>
     <div class="field" id="sizeRow"><span id="bl">Buttons</span><div class="dial" id="size" role="group" aria-labelledby="bl"><button type="button" aria-label="Smaller">−</button><output></output><button type="button" aria-label="Larger">+</button></div></div>
     <div class="field"><span id="ql">Picture</span><div class="seg" id="quality" role="group" aria-labelledby="ql"><button type="button" data-v="High">High</button><button type="button" data-v="Medium">Medium</button><button type="button" data-v="Low">Low</button></div></div>
@@ -71,6 +93,7 @@
     <button class="go" id="again">Play again</button><button class="alt" id="watch">Watch the rest</button><button class="alt" id="home">Change setup</button>
   </div>
 </section>
+<div id="link" role="status" hidden>Connection lost. Getting back in</div>
 <div id="load"><b>Fadeout</b><span id="loadS">Pitching the tents</span></div>
 </div>
 <script type="module" src="./src/main.js"></script>

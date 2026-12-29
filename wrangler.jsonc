@@ -1,0 +1,12 @@
+{
+  // Cloudflare settings. One command, `npm run deploy`, puts the game and its room server online.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "fadeout",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+  // the free plan needs the SQLite kind of Durable Object; nothing is actually stored
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "observability": { "enabled": true }
+}

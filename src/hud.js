@@ -57,7 +57,8 @@ export const hud = {
     if (m.zone.next) { g.strokeStyle = '#fff'; g.lineWidth = 2.5 / k; g.setLineDash([5 / k, 4 / k]); g.beginPath(); g.arc(m.zone.next.x, m.zone.next.z, Math.max(m.zone.next.r, 0.5), 0, 7); g.stroke(); }
     g.restore(); g.fillStyle = '#fff'; g.strokeStyle = '#17161b'; g.lineWidth = 3; g.beginPath(); g.moveTo(W, W - 13); g.lineTo(W + 9, W + 9); g.lineTo(W, W + 4); g.lineTo(W - 9, W + 9); g.closePath(); g.stroke(); g.fill();
   },
-  end(m, me) {
+  end(m, me, online) {
+    $('again').textContent = online ? 'Back to the room' : 'Play again'; $('home').textContent = online ? 'Leave room' : 'Change setup';
     const won = m.over && m.winner === me, place = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
     $('endT').textContent = won ? 'Last one in colour' : m.over ? `${m.winner.name} wins` : `Out in ${place[me.place]}`;
     $('endP').textContent = won ? `You won with ${me.lives} ${me.lives === 1 ? 'life' : 'lives'} left.` : m.over ? `You finished ${place[me.place]}.` : 'The others are still hunting each other.';

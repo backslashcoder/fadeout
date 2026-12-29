@@ -28,5 +28,8 @@ export const COLORS = [
   { name: 'Lime', hex: '#7be01f' },
   { name: 'Violet', hex: '#8f5bff' },
   { name: 'Orange', hex: '#ff7a1a' },
+  { name: 'Blue', hex: '#3570ff' },
+  { name: 'White', hex: '#f2f2f2' },
 ];
+export const MAX_PLAYERS = 8;
 export const BOT_NAMES = ['Rook', 'Juniper', 'Moss', 'Ash', 'Wren', 'Flint', 'Hazel'];
