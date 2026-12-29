@@ -124,66 +124,6 @@ const cardTex = (w, h, f) => {
   t.anisotropy = 4;
   return t;
 };
-const pineTex = cardTex(256, 128, (x) => {
-  x.strokeStyle = '#5b4630';
-  x.lineWidth = 4;
-  x.beginPath();
-  x.moveTo(0, 64);
-  x.lineTo(240, 64);
-  x.stroke();
-  for (let i = 0; i < 1500; i++) {
-    const t = rnd(),
-      a = t * 236,
-      s = rnd() < 0.5 ? -1 : 1,
-      tw = (sin(t * 34) * 0.5 + 0.5) * 0.5 + 0.5,
-      L = (8 + 44 * pow(1 - t, 0.55) * tw) * (0.5 + rnd() * 0.5),
-      l = 60 + rnd() * 90;
-    x.strokeStyle = `rgb(${(l * 0.8) | 0},${(l * 0.92) | 0},${(l * 0.52) | 0})`;
-    x.lineWidth = 1.6 + rnd() * 1.6;
-    x.beginPath();
-    x.moveTo(a, 64 + s * rnd() * L * 0.4);
-    x.lineTo(a + L * 0.55, 64 + s * L);
-    x.stroke();
-  }
-});
-const leafTex = cardTex(256, 256, (x) => {
-  for (let i = 0; i < 230; i++) {
-    const a = rnd() * 2 * PI,
-      r = pow(rnd(), 0.62) * 112,
-      l = 70 + rnd() * 110;
-    x.save();
-    x.translate(128 + cos(a) * r, 128 + sin(a) * r);
-    x.rotate(rnd() * 7);
-    x.fillStyle = `rgb(${(l * 0.86) | 0},${l | 0},${(l * 0.5) | 0})`;
-    x.beginPath();
-    x.ellipse(0, 0, 13 + rnd() * 7, 5.5 + rnd() * 3, 0, 0, 7);
-    x.fill();
-    x.strokeStyle = `rgba(${(l * 1.2) | 0},${(l * 1.25) | 0},${(l * 0.7) | 0},.6)`;
-    x.lineWidth = 1;
-    x.beginPath();
-    x.moveTo(-12, 0);
-    x.lineTo(12, 0);
-    x.stroke();
-    x.restore();
-  }
-});
-
-const [barkA, barkN] = surf(
-  (x, y) => {
-    let r = 0, a = 0.6, f = 9;
-    for (let i = 0; i < 4; i++) {
-      const n = vn(x * f, y * f, f);
-      r += a * (1 - abs(2 * n - 1));
-      f *= 2; a *= 0.5;
-    }
-    return clamp(r * 0.95 - 0.12, 0, 1);
-  },
-  (h, x, y) => {
-    const t = fbm(x * 6, y * 6, 3, 6), k = 0.3 + h * 0.95;
-    return [(98 + t * 50) * k, (82 + t * 46) * k, (66 + t * 40) * k];
-  },
-  7,
-);
 const [clothA, clothN] = surf(
   (x, y) => 0.5 + 0.022 * sin(x * PI * 128) * sin(y * PI * 128) + (fbm(x * 5, y * 5, 4, 5) - 0.5) * 0.7,
   (h, x, y) => {
@@ -214,6 +154,10 @@ const camoTex = cardTex(512, 512, (x) => {
   for (let i = 0; i < d.data.length; i += 4) { const k = 0.86 + rnd() * 0.24; d.data[i] *= k; d.data[i + 1] *= k; d.data[i + 2] *= k; }
   x.putImageData(d, 0, 0);
 });
+{ // surf() keeps height in blue for the ground shader; ordinary materials need the true third axis there
+  const d = clothN.image.data;
+  for (let i = 0; i < d.length; i += 4) { const x = d[i] / 127.5 - 1, y = d[i + 1] / 127.5 - 1; d[i + 2] = 127.5 + 127.5 * sqrt(max(0, 1 - x * x - y * y)); }
+}
 clothN.repeat.set(4, 4);
 camoTex.wrapS = camoTex.wrapT = THREE.RepeatWrapping;
 // paint marks: a round splat, and one that has run downwards
@@ -238,4 +182,4 @@ const splat = (drip) => cardTex(256, 256, (x) => {
   }
 });
 const splatTex = splat(false), dripTex = splat(true);
-export { dirtA, dirtN, rockA, rockN, grasA, grasN, barkA, barkN, clothA, clothN, pineTex, leafTex, camoTex, splatTex, dripTex, cardTex };
+export { dirtA, dirtN, rockA, rockN, grasA, grasN, clothA, clothN, camoTex, splatTex, dripTex, cardTex };

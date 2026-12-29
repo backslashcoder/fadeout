@@ -132,7 +132,7 @@ export class Match {
 
     let top = m > 0.75 ? MOVE.run : MOVE.walk * (m / 0.75);
     top = lerp(top, min(top, MOVE.crouch), p.crouch);
-    if (I.fire) top = min(top, MOVE.walk * 1.25);
+    if (I.fire) top = min(top, MOVE.walk * 1.6);
     if (p.state === 'alive' && mz > 0.3) top *= 0.75; // slower backwards
     const n = this.map.height(p.x + p.vx * 0.12, p.z + p.vz * 0.12) - this.map.height(p.x, p.z);
     top *= clamp(1 - n * 0.9, 0.55, 1.15);

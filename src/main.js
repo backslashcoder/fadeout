@@ -5,11 +5,12 @@ import { sin, cos, min, max, clamp, lerp, hypot, atan2, wrapAngle, exp, PI } fro
 import { createMap, groundHeight } from './map.js';
 import { Match, forward } from './sim.js';
 import { Bot } from './bots.js';
-import { scene, camera, sun, SUN, ATM, setSky, SUNSET, uT } from './sky.js';
+import { photosReady } from './photos.js';
+import { scene, camera, ATM, setSky, SUNSET, uT, bakeShadows, aimShadows } from './sky.js';
 import { buildWorld, uPeople } from './world.js';
 import { Person } from './people.js';
 import { stain, spray, drawShots, tickParticles, clearPaint, dust, puff } from './paint.js';
-import { post, resize, adapt, draw } from './post.js';
+import { post, resize, adapt, draw, forceScale } from './post.js';
 import { pollen, fireflies, uH } from './flecks.js';
 import { ctl, initInput, touch, release } from './input.js';
 import { sound, play, ambience } from './audio.js';
@@ -26,11 +27,10 @@ document.title = NAME;
 
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: view, powerPreference: 'high-performance', antialias: false }); } catch (e) { $('loadS').textContent = 'This browser has 3D graphics turned off. Try Chrome or Safari.'; throw e; }
-renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const map = createMap(), world = buildWorld(map);
 setSky(renderer, SUNSET); scene.add(pollen, fireflies);
-sun.shadow.mapSize.set(2048, 2048);
 
 let mode = 'menu', match, me, bots = [], people = [], prev = [], acc = 0, sees = {}, lookYaw = 0, lookPitch = 0, frame = 0, watch = null, watched = false, shake = 0, side = 1, dist = 2.6, locked = null, blocked = false, warned = 0;
 let net = null, room = null; // set while in a room with friends
@@ -211,29 +211,29 @@ function render(dt) {
   world.wall.scale.set(max(z.r, 0.01), 15, max(z.r, 0.01)); world.wall.position.set(z.x, groundHeight(z.x, z.z) + 4.5, z.z); world.wall.material.uniforms.uR.value = max(z.r, 4); world.wall.visible = z.r > 0.3;
   const inFog = idle() ? 0 : clamp((hypot(camera.position.x - z.x, camera.position.z - z.z) - z.r + 1) / 4, 0, 1);
   post.grey += (inFog * 0.62 - post.grey) * min(1, dt * 4);
-  for (const m of world.cells) m.visible = hypot(m.boundingSphere.center.x - camera.position.x, m.boundingSphere.center.z - camera.position.z) < 34 + 10;
-
-  if (frame % 2 === 0) { // shadows follow the view in whole-pixel steps so they never shimmer
-    const st = 68 / sun.shadow.mapSize.x * 4, fx = Math.round((camera.position.x + dir.x * 20) / st) * st, fz = Math.round((camera.position.z + dir.z * 20) / st) * st;
-    sun.target.position.set(fx, 0, fz); sun.position.set(fx, 0, fz).addScaledVector(SUN, 130); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true;
-  }
+  if (frame % 8 === 0) world.detail();
+  aimShadows(camera.position.x + dir.x * 13, camera.position.z + dir.z * 13);
   draw(renderer, uT.value);
   if (mode === 'play' || mode === 'watch') hud.update(match, me, dt, { lock: locked, blocked: blocked && ctl.fire, crouch: ctl.crouch, view: mode === 'watch' ? P[watch] : P[me.id], yaw: lookYaw });
   ambience(dt, camera.position, dir, { fog: inFog, gust });
   frame++;
 }
-let last = 0;
+let last = 0, beat = 16.7, prevNow = 0;
 function loop(now) {
   requestAnimationFrame(loop);
+  // learn how fast this screen refreshes; on very fast ones, High draws every other refresh so the phone stays cool and steady
+  const gap = now - prevNow; prevNow = now; if (gap > 4 && gap < 40) beat += (gap - beat) * (gap < beat ? 0.2 : 0.01);
+  const want = beat < 10 && post.q === 'High' ? beat * 2 : beat;
+  if (now - last < want * 0.75) return;
   const ms = now - last; last = now; if (window.fadeout.hold) return;
   const dt = min(ms / 1000, 0.1);
   if (mode === 'play') {
-    const slow = locked && touch ? 0.55 : 1; lookYaw = wrapAngle(lookYaw - ctl.lookX * SAVE.sens * slow); lookPitch = clamp(lookPitch - ctl.lookY * SAVE.sens * slow * 0.8, -1.1, 1.0); assist(dt);
+    const slow = locked && touch ? 0.72 : 1; lookYaw = wrapAngle(lookYaw - ctl.lookX * SAVE.sens * slow); lookPitch = clamp(lookPitch - ctl.lookY * SAVE.sens * slow * 0.8, -1.1, 1.0); assist(dt);
   }
   ctl.lookX = ctl.lookY = 0;
   if (mode !== 'pause' || live()) { acc += dt; let n = 0; while (acc >= TICK) { acc -= TICK; if (n++ < 6) tick(); } }
   render(dt);
-  const h = adapt(renderer, ms); if (h) uH.value = h;
+  adapt(ms, want); uH.value = post.height;
 }
 
 /* ---------- screens ---------- */
@@ -340,5 +340,15 @@ onlineHere().then((ok) => { // the friends button only appears where there is a 
   if (CODE.test(c)) { $('code').value = c; $('friends').textContent = `Join room ${c}`; $('friends').addEventListener('click', (e) => { if (!$('code').value || room || $('friends').dataset.used) return; $('friends').dataset.used = 1; $('friends').textContent = 'Play with friends'; $('name').blur(); enter(); connect(c, false); }); }
 });
 // a small handle for tests and for poking at the game from the browser console
-window.fadeout = { hold: false, get match() { return match; }, get me() { return me; }, get mode() { return mode; }, get people() { return people; }, map, camera, ctl, renderer, stage, get net() { return net; }, get room() { return room; }, get look3() { return [lookYaw, lookPitch]; }, begin, go, scene, tick, look(y, p) { lookYaw = y; lookPitch = p; }, step(n) { for (let i = 0; i < n; i++) tick(); acc = 0; }, render, post, quality };
-renderer.compileAsync(scene, camera).catch(() => {}).then(() => { $('load').classList.add('gone'); setTimeout(() => $('load').remove(), 600); requestAnimationFrame((t) => { last = t; loop(t); }); });
+window.fadeout = { hold: false, get match() { return match; }, get me() { return me; }, get mode() { return mode; }, get people() { return people; }, map, camera, ctl, renderer, stage, get net() { return net; }, get room() { return room; }, get look3() { return [lookYaw, lookPitch]; }, begin, go, scene, tick, look(y, p) { lookYaw = y; lookPitch = p; }, step(n) { for (let i = 0; i < n; i++) tick(); acc = 0; }, render, post, quality, bakeShadows, forceScale, ready: photosReady };
+// Draw everything once behind the loading screen, so nothing has to be prepared mid-match.
+photosReady.then(async () => {
+  scene.traverse((o) => { for (const k of ['map', 'normalMap']) if (o.material?.[k]) renderer.initTexture(o.material[k]); });
+  bakeShadows();
+  people[0].mark('#ffffff', 'chest'); stain([0, -50, 0], [0, 1, 0], '#fff', 0.1); stain([0, -50, 0], [1, 0, 0], '#fff', 0.1); drawShots([{ x: 0, y: -50, z: 0, vx: 1, vy: 0, vz: 0, color: '#fff' }], 0);
+  await renderer.compileAsync(scene, camera).catch(() => {});
+  if (!window.fadeout.hold) { render(0.016); render(0.016); }
+  start(false);
+  $('load').classList.add('gone'); setTimeout(() => $('load').remove(), 600);
+  requestAnimationFrame((t) => { last = prevNow = t; loop(t); });
+});

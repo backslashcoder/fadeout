@@ -1,7 +1,7 @@
 // Paintball players, built from shapes and posed by maths: feet find the ground, hands hold the marker.
 import * as THREE from 'three';
 import { sin, cos, PI, max, min, clamp, lerp, sm, sqrt, rng } from './util.js';
-import { scene } from './sky.js';
+import { scene, MOVING } from './sky.js';
 import { merge, paint } from './plants.js';
 import { camoTex, splatTex, clothN } from './textures.js';
 import { HIT } from './config.js';
@@ -39,9 +39,34 @@ part('gun', null, [[box(0.045, 0.075, 0.26, 0, 0, -0.02), GREY], [cyl(0.0125, 0.
   [box(0.032, 0.115, 0.045, 0, -0.085, 0.06, -0.25), DARK], [box(0.03, 0.09, 0.035, 0, -0.07, -0.13), DARK], [cyl(0.04, 0.2, 0, -0.045, 0.21, PI / 2 + 0.12), 0x3a3f45], [box(0.02, 0.02, 0.1, 0, 0.05, 0), DARK]],
   [ball(0.068, 0, 0.125, 0.0, 0.85, 0.78, 1.35), cyl(0.02, 0.06, 0, 0.062, 0)]);
 
-const camo = new THREE.MeshStandardMaterial({ map: camoTex, normalMap: clothN, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.93, envMapIntensity: 0.6 });
-const gear = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, envMapIntensity: 0.8 });
-const lens = new THREE.MeshStandardMaterial({ color: 0x3a1c08, roughness: 0.07, metalness: 0.85, envMapIntensity: 1.7 });
+/* A whole player is one model with a bone per part, so eight players cost eight draws, not two hundred.
+   Each vertex knows what it is made of: 0 camouflage, 1 gear, 2 team colour, 3 goggle lens. */
+const BONES = ['pelvis', 'torso', 'head', 'upper', 'fore', 'upper', 'fore', 'thigh', 'shin', 'boot', 'thigh', 'shin', 'boot', 'gun'];
+const skin = (g, bone) => {
+  g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, I = new Float32Array(n * 4), W = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) { I[i * 4] = bone; W[i * 4] = 1; }
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); return g;
+};
+const BODYGEO = merge(BONES.flatMap((n, bone) => [[G[n].c, 0], [G[n].g, 1], [G[n].t, 2], ...(n === 'head' ? [[G.lens.g, 3]] : [])].filter(([g]) => g).map(([g, kind]) => {
+  g = skin(kind === 1 ? g.clone() : paint(g.clone(), 0xffffff), bone);
+  g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(kind), 1)); return g;
+})));
+const cloth = (team, glow) => {
+  const m = new THREE.MeshStandardMaterial({ map: camoTex, normalMap: clothN, normalScale: new THREE.Vector2(0.6, 0.6), vertexColors: true, roughness: 0.9, envMapIntensity: 0.75 }), base = m.onBeforeCompile;
+  m.onBeforeCompile = function (s) {
+    base.call(this, s); Object.assign(s.uniforms, { uTeam: { value: team }, uGlow: glow });
+    s.vertexShader = 'attribute float aK;varying float vK;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=aK;');
+    s.fragmentShader = 'varying float vK;uniform vec3 uTeam;uniform float uGlow;\n' + s.fragmentShader
+      .replace('#include <map_fragment>', 'if(vK<.5)diffuseColor.rgb*=texture2D(map,vMapUv).rgb;else if(vK>2.5)diffuseColor.rgb=vec3(.05,.016,.004);else if(vK>1.5)diffuseColor.rgb=uTeam;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vK<.5?.93:vK<1.5?.5:vK<2.5?.45:.06;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vK>2.5?.85:0.;')
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale*(1.-min(vK,1.));'))
+      .replace('#include <emissivemap_fragment>', 'if(vK>1.5&&vK<2.5)totalEmissiveRadiance+=uTeam*uGlow;');
+  };
+  m.customProgramCacheKey = () => 'player'; return m;
+};
+const MARKS = 30, wet = new THREE.MeshStandardMaterial({ map: splatTex, vertexColors: true, alphaTest: 0.45, roughness: 0.2, side: THREE.DoubleSide });
+{ const f = wet.onBeforeCompile; wet.onBeforeCompile = function (s) { f.call(this, s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vColor.rgb*.2;'); }; wet.customProgramCacheKey = () => 'wet'; }
 
 // bend a two-bone limb: returns the middle joint; `to` is pulled in if it is out of reach
 const mid = V(), dirv = V(), pol = V();
@@ -62,27 +87,33 @@ function lay(o, a, b, back) { // put a limb from a to b, its rear side towards `
 export class Person {
   constructor(color) {
     this.root = new THREE.Group(); this.root.rotation.order = 'YXZ';
-    this.color = new THREE.Color(color);
-    this.team = new THREE.MeshStandardMaterial({ color: this.color, roughness: 0.55, emissive: this.color, emissiveIntensity: 0.16, envMapIntensity: 0.7 });
-    const P = (n) => {
-      const g = new THREE.Group();
-      for (const [k, m] of [['c', camo], ['g', n === 'lens' ? lens : gear], ['t', this.team]]) if (G[n][k]) { const q = new THREE.Mesh(G[n][k], m); q.castShadow = n !== 'lens'; q.receiveShadow = true; g.add(q); }
-      this.root.add(g); return g;
-    };
-    this.pelvis = P('pelvis'); this.torso = P('torso'); this.head = P('head'); this.head.add(P('lens'));
-    this.arms = [0, 1].map(() => [P('upper'), P('fore')]); this.legs = [0, 1].map(() => [P('thigh'), P('shin'), P('boot')]); this.gun = P('gun');
-    this.marks = []; this.phase = R() * 6; this.kick = 0; this.fall = 0; this.move = V(); this.hop = 0; this.breath = R() * 6;
+    this.color = new THREE.Color(color); this.glow = { value: 0.16 };
+    const B = BONES.map(() => new THREE.Bone()); this.root.add(...B);
+    this.pelvis = B[0]; this.torso = B[1]; this.head = B[2]; this.arms = [[B[3], B[4]], [B[5], B[6]]]; this.legs = [[B[7], B[8], B[9]], [B[10], B[11], B[12]]]; this.gun = B[13];
+    const bones = new THREE.Skeleton(B, B.map(() => new THREE.Matrix4())), wear = (g, m) => { const q = new THREE.SkinnedMesh(g, m); q.bind(bones, new THREE.Matrix4()); q.frustumCulled = false; q.receiveShadow = true; this.root.add(q); return q; };
+    this.body = wear(BODYGEO, cloth(this.color, this.glow)); this.body.castShadow = true; this.body.layers.enable(MOVING);
+    // room for paint marks, filled in as hits land
+    const g = new THREE.BufferGeometry(), n = MARKS * 6;
+    for (const [k, w] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3], ['skinIndex', 4], ['skinWeight', 4]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * w), w));
+    g.setDrawRange(0, 0); this.paint = wear(g, wet); this.marks = 0;
+    this.phase = R() * 6; this.kick = 0; this.fall = 0; this.move = V(); this.hop = 0; this.breath = R() * 6;
     scene.add(this.root);
   }
   mark(color, where) { // wet paint stuck to clothes
-    const mat = new THREE.MeshStandardMaterial({ map: splatTex, color, alphaTest: 0.45, roughness: 0.22, side: THREE.DoubleSide, emissive: color, emissiveIntensity: 0.22 });
+    const A = this.paint.geometry.attributes, c = new THREE.Color(color), o = new THREE.Object3D(), v = V();
     for (let i = 0; i < 6; i++) {
-      const head = where === 'head' ? i < 3 : i === 5, o = head ? this.head : where === 'legs' && i < 3 ? this.legs[i % 2][0] : this.torso;
-      const a = -PI / 2 + (R() - 0.5) * (i < 3 ? 1.6 : 6), s = 0.12 + R() * 0.17, m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), mat);
-      const [rx, rz, y] = head ? [0.132, 0.142, 0.06 + R() * 0.14] : o === this.torso ? [0.215, 0.175, 0.04 + R() * 0.32] : [0.105, 0.105, 0.05 + R() * 0.3];
-      m.position.set(cos(a) * rx, y, sin(a) * rz); m.lookAt(cos(a) * rx * 2, y, sin(a) * rz * 2); m.rotateZ(R() * 6);
-      o.add(m); this.marks.push(m);
+      const head = where === 'head' ? i < 3 : i === 5, leg = !head && where === 'legs' && i < 3, bone = head ? 2 : leg ? (i % 2 ? 10 : 7) : 1;
+      const a = -PI / 2 + (R() - 0.5) * (i < 3 ? 1.6 : 6), s = 0.06 + R() * 0.085;
+      const [rx, rz, y] = head ? [0.132, 0.142, 0.06 + R() * 0.14] : leg ? [0.105, 0.105, 0.05 + R() * 0.3] : [0.215, 0.175, 0.04 + R() * 0.32];
+      o.position.set(cos(a) * rx, y, sin(a) * rz); o.lookAt(cos(a) * rx * 2, y, sin(a) * rz * 2); o.rotateZ(R() * 6); o.updateMatrix();
+      const at = (this.marks++ % MARKS) * 6;
+      [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].forEach(([x, z], j) => {
+        const k = at + j; v.set(x * s, z * s, 0).applyMatrix4(o.matrix); A.position.setXYZ(k, v.x, v.y, v.z); A.normal.setXYZ(k, cos(a), 0, sin(a)); A.uv.setXY(k, x * 0.5 + 0.5, z * 0.5 + 0.5);
+        A.color.setXYZ(k, c.r, c.g, c.b); A.skinIndex.setXYZW(k, bone, 0, 0, 0); A.skinWeight.setXYZW(k, 1, 0, 0, 0);
+      });
     }
+    for (const k in A) A[k].needsUpdate = true;
+    this.paint.geometry.setDrawRange(0, min(this.marks, MARKS) * 6);
   }
   // p: interpolated state from the match
   pose(p, dt, height) {
@@ -104,8 +135,7 @@ export class Person {
     this.pelvis.position.copy(hip); this.pelvis.rotation.set(-fwd * 0.4, sin(this.phase) * 0.12 * go, -side * 0.5);
     this.torso.position.copy(hip).add(V(0, 0.09, -0.01));
     this.torso.rotation.set(-fwd + p.pitch * 0.25, -0.22 * p.side - sin(this.phase) * 0.07 * go, -side);
-    this.root.updateMatrixWorld(); // needed for the shoulders
-    this.torso.updateMatrix();
+    this.torso.updateMatrix(); // needed for the shoulders
     const at = (x, y, z) => V(x, y, z).applyMatrix4(this.torso.matrix);
     const neck = at(0, 0.5, 0);
     this.head.position.copy(neck); this.head.rotation.set(p.pitch * 0.75 - 0.04, 0, -p.lean * 0.16 - 0.1 * p.side * (1 - run));
@@ -139,7 +169,7 @@ export class Person {
     this.root.position.set(p.x, p.y + sin(this.fall * PI) * 0.1 + this.fall * 0.14, p.z);
     this.root.rotation.set(this.fall * 1.42, yaw, this.fall * 0.12);
     const pr = p.state === 'alive' && p.protect > 0 && p.protect < 50;
-    this.team.emissiveIntensity = pr ? 0.5 + 0.45 * sin(this.breath * 9) : 0.16;
+    this.glow.value = pr ? 0.5 + 0.45 * sin(this.breath * 9) : 0.16;
   }
-  dispose() { scene.remove(this.root); this.team.dispose(); this.marks.forEach((m) => { m.geometry.dispose(); m.material.dispose(); }); }
+  dispose() { scene.remove(this.root); this.body.material.dispose(); this.body.skeleton.dispose(); this.paint.geometry.dispose(); }
 }

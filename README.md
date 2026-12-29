@@ -57,6 +57,16 @@ Stand next to a rock, tree or fallen trunk and hold fire: you lean out or stand 
 
 The game always plays sideways. If a phone or app keeps the page upright, `src/stage.js` turns the whole game a quarter, so just hold the phone sideways with its top edge on the left. Pressing Play also asks the browser for full screen. A browser that refuses still gets the sideways game; on an iPhone, open your own hosted copy in Safari and add it to the Home Screen to hide the browser bars.
 
+## Keeping it smooth
+
+- The camp's shadows are drawn once. Only players' shadows are redrawn, so every frame costs the same.
+- Each player is one model, however many parts they have.
+- If a phone falls behind, `src/post.js` lowers the drawing resolution a little and sharpens the result. It climbs back when there is room.
+- On High, screens faster than 100 Hz are drawn at half their rate to keep the phone cool. Medium and Low use the full rate.
+- Things that hide players (bushes, tall grass, fog) are never thinned out, so no setting gives an advantage.
+
+Bark, leaf, grass and dirt pictures come from [EZ-Tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, under the MIT License. See `src/photos/README.md`.
+
 ## Where things are
 
 | File | What it does |
@@ -67,6 +77,7 @@ The game always plays sideways. If a phone or app keeps the page upright, `src/s
 | `src/bots.js` | Computer players |
 | `src/world.js`, `src/plants.js`, `src/textures.js`, `src/sky.js` | Scenery |
 | `src/people.js`, `src/paint.js` | Players and paint |
+| `src/photos.js` | Photo textures |
 | `src/post.js` | Glow, sun rays, colour, and automatic resolution |
 | `src/stage.js` | Sideways layout and full screen |
 | `src/input.js`, `src/hud.js`, `src/audio.js` | Controls, screens and sound |

@@ -7,6 +7,7 @@ const goo = $('goo'), G = goo.getContext('2d'); let blobs = [];
 let bigT = 0;
 export const hud = {
   reset(m, me) {
+    this.mt = 1; // draw the map straight away
     $('lives').innerHTML = '<i></i>'.repeat(LIVES); $('feed').innerHTML = ''; blobs = []; G.clearRect(0, 0, goo.width, goo.height); $('big').className = '';
     $('rivals').innerHTML = m.players.filter((p) => p !== me).map((p) => `<li id="r${p.id}" style="--c:${p.color}">${'<i></i>'.repeat(LIVES)}<span>${esc(p.name)}</span></li>`).join('');
     document.documentElement.style.setProperty('--mine', me.color); this.scores(m, me); $('from').hidden = $('tick').hidden = true;
@@ -36,24 +37,30 @@ export const hud = {
     $('circle').classList.toggle('hot', z.shrinking || z.t < 10);
     if (me.fog > 0.05 && me.state === 'alive') { $('big').innerHTML = `Get back to colour<small>${Math.max(0, FOG_GRACE - me.fog).toFixed(1)} seconds before you lose a life</small>`; $('big').className = 'on'; bigT = 0.2; }
     set($('mag'), 'textContent', me.mag); set($('res'), 'textContent', me.reserve); set($('lobs'), 'textContent', me.balloons);
-    $('ammo').classList.toggle('low', me.mag < 6); $('loading').style.opacity = me.reload > 0 ? 1 : 0; $('loading').firstChild.style.width = 100 * (1 - me.reload / GUN.reload) + '%';
-    $('cross').style.setProperty('--g', 5 + (me.speed || 0) * 2.2 + (me.cool > 0 ? 4 : 0) + 'px'); $('cross').classList.toggle('lock', !!o.lock); set($('blocked'), 'hidden', !o.blocked);
+    $('ammo').classList.toggle('low', me.mag < 6); { const w = me.reload > 0 ? Math.round(100 * (1 - me.reload / GUN.reload)) : -1; if (w !== this.rw) { this.rw = w; $('loading').style.opacity = w < 0 ? 0 : 1; $('loading').firstChild.style.width = Math.max(w, 0) + '%'; } }
+    { const gap = Math.round(5 + (me.speed || 0) * 2.2 + (me.cool > 0 ? 4 : 0)); if (gap !== this.gap) $('cross').style.setProperty('--g', (this.gap = gap) + 'px'); } $('cross').classList.toggle('lock', !!o.lock); set($('blocked'), 'hidden', !o.blocked);
     $('bCrouch').classList.toggle('held', o.crouch);
-    this.map(m, o.view, o.yaw);
+    if ((this.mt = (this.mt || 0) + dt) > 0.045) { this.mt = 0; this.map(m, o.view, o.yaw); }
     if (blobs.length) {
       G.clearRect(0, 0, goo.width, goo.height);
       for (const b of blobs) { b.t -= dt; b.d += dt * b.r * 0.35; G.globalAlpha = Math.min(1, Math.max(0, b.t)) * 0.93; G.fillStyle = b.c; G.beginPath(); for (let i = 0; i <= 90; i++) { const a = (i / 90) * 6.283, k = b.r * (0.8 + 0.1 * Math.sin(a * 3 + b.s) + 0.26 * Math.pow(Math.max(0, Math.sin(a * 5 + b.s * 2)), 6) + 0.2 * Math.pow(Math.max(0, Math.sin(a * 8 + b.s * 5)), 9)); G.lineTo(b.x + Math.cos(a) * k, b.y + Math.sin(a) * k); } G.fill(); G.beginPath(); G.roundRect(b.x - b.r * 0.13, b.y, b.r * 0.26, b.r + b.d, b.r * 0.13); G.fill(); }
       blobs = blobs.filter((b) => b.t > 0); G.globalAlpha = 1; if (!blobs.length) G.clearRect(0, 0, goo.width, goo.height);
     }
   },
+  land(map) { // trees, rocks and tents never move: draw them once and reuse the picture
+    if (this.base) return this.base;
+    const c = (this.base = document.createElement('canvas')), k = 7; c.width = c.height = (2 * MAP_R + 16) * k; const g = c.getContext('2d'); g.scale(k, k); g.translate(MAP_R + 8, MAP_R + 8);
+    g.fillStyle = '#2f3f2799'; for (const t of map.near) { g.beginPath(); g.arc(t.x, t.z, 1.3, 0, 7); g.fill(); }
+    g.fillStyle = '#c9c3b8'; for (const r of map.rocks) { g.beginPath(); g.arc(r.x, r.z, r.R * 0.85, 0, 7); g.fill(); }
+    g.fillStyle = '#e8b878'; for (const t of map.tents) { g.save(); g.translate(t.x, t.z); g.rotate(-t.yaw); g.fillRect(-1.4, -2, 2.8, 4); g.restore(); }
+    return c;
+  },
   map(m, p, yaw) {
     const c = $('map'), g = c.getContext('2d'), W = c.width / 2, span = Math.max(26, Math.min(48, m.zone.r + 12)), k = W / span;
     g.save(); g.clearRect(0, 0, c.width, c.height); g.beginPath(); g.arc(W, W, W, 0, 7); g.clip(); g.fillStyle = '#8f929bcc'; g.fillRect(0, 0, c.width, c.height);
     g.translate(W, W); g.rotate(yaw); g.scale(k, k); g.translate(-p.x, -p.z);
     g.fillStyle = '#5d7040'; g.beginPath(); g.arc(m.zone.x, m.zone.z, m.zone.r, 0, 7); g.fill();
-    g.fillStyle = '#2f3f2799'; for (const t of m.map.near) { g.beginPath(); g.arc(t.x, t.z, 1.3, 0, 7); g.fill(); }
-    g.fillStyle = '#c9c3b8'; for (const r of m.map.rocks) { g.beginPath(); g.arc(r.x, r.z, r.R * 0.85, 0, 7); g.fill(); }
-    g.fillStyle = '#e8b878'; for (const t of m.map.tents) { g.save(); g.translate(t.x, t.z); g.rotate(-t.yaw); g.fillRect(-1.4, -2, 2.8, 4); g.restore(); }
+    g.drawImage(this.land(m.map), -MAP_R - 8, -MAP_R - 8, 2 * MAP_R + 16, 2 * MAP_R + 16);
     if (m.zone.next) { g.strokeStyle = '#fff'; g.lineWidth = 2.5 / k; g.setLineDash([5 / k, 4 / k]); g.beginPath(); g.arc(m.zone.next.x, m.zone.next.z, Math.max(m.zone.next.r, 0.5), 0, 7); g.stroke(); }
     g.restore(); g.fillStyle = '#fff'; g.strokeStyle = '#17161b'; g.lineWidth = 3; g.beginPath(); g.moveTo(W, W - 13); g.lineTo(W + 9, W + 9); g.lineTo(W, W + 4); g.lineTo(W - 9, W + 9); g.closePath(); g.stroke(); g.fill();
   },

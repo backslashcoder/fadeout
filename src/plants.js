@@ -1,4 +1,4 @@
-// Leaves, needles and grass, from Skidrush.
+// Leaves, needles and grass, from Skidrush, now wearing photo sprigs from EZ-Tree.
 import * as THREE from 'three';
 import { sin, cos, sqrt, pow, PI, sm, rng } from './util.js';
 import { ATM } from './sky.js';
@@ -38,6 +38,7 @@ const geoOf = (o) => {
 /* leaves sway in the vertex shader and let sunlight through in the fragment shader */
 const leafy = (o, wind, glow, frost) => {
   const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, vertexColors: true, ...o });
+  m.alphaToCoverage = !!o.alphaTest; // smooth leaf edges for free where there is anti-aliasing
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, ATM);
     s.vertexShader =
@@ -51,6 +52,10 @@ const leafy = (o, wind, glow, frost) => {
       'uniform vec3 uAmb;uniform float uFrost;\n' +
       s.fragmentShader
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);')
+        .replace('#include <alphatest_fragment>', `#ifdef USE_MAP
+          {vec2 q=vMapUv*512.;float l=.5*log2(max(max(dot(dFdx(q),dFdx(q)),dot(dFdy(q),dFdy(q))),1.));diffuseColor.a*=1.+l*.22;} // keep far leaves from thinning out
+          #endif
+          #include <alphatest_fragment>`)
         .replace(
           '#include <color_fragment>',
           '#include <color_fragment>\n' +
@@ -78,7 +83,7 @@ const cards = (P, Nn, U, K) => (a0, e, o, nn, k) => {
   ]) {
     P.push(p[0] + o[0] * s, p[1] + o[1] * s, p[2] + o[2] * s);
     Nn.push(...nn);
-    U.push(uu, vv);
+    U.push(vv, uu); // the sprig pictures grow upwards
     const q = k(uu);
     K.push(q, q, q);
   }
@@ -130,7 +135,7 @@ const makePine = (N, B0, W, sides) => {
   }
   return geoOf({ position: P, normal: Nn, uv: U, color: K });
 };
-const pineGeo = makePine(17, 6, 0.42, [0, 1]), pineFar = makePine(8, 5, 0.75, [1]);
+const pineGeo = makePine(18, 7, 0.44, [1]), pineFar = makePine(9, 5, 0.62, [1]);
 /* a ball of leaf cards on a trunk; also used flat as tea bushes and desert scrub */
 const leafGeo = (n, rx, ry, cy, size, tr) => {
   const P = [],
@@ -187,7 +192,7 @@ const broadGeo = (() => {
           c = [bx + d.x * k, by + d.y * k, bz + d.z * k],
           t = v(rnd() - 0.5, (rnd() - 0.5) * 0.8, rnd() - 0.5).normalize(),
           b = new V3().crossVectors(t, d).normalize(),
-          s = 0.46 + rnd() * 0.34,
+          s = 0.62 + rnd() * 0.4,
           n = v(c[0] * 0.35, (c[1] - 4.2) * 0.4 + 0.5, c[2] * 0.35)
             .normalize()
             .toArray(),
@@ -202,7 +207,7 @@ const broadGeo = (() => {
       }
     return geoOf({ position: P, normal: Nn, uv: U, color: K });
   })(),
-  bushGeo = leafGeo(16, 0.5, 0.32, 0.36, 0.34, 0),
+  bushGeo = leafGeo(26, 0.46, 0.3, 0.34, 0.36, 0),
   scrubGeo = leafGeo(18, 0.6, 0.42, 0.36, 0.32, 0);
 const grassGeo = (() => {
   const P = [],
@@ -237,4 +242,24 @@ const grassGeo = (() => {
   }
   return geoOf({ position: P, normal: Nn, color: K });
 })();
-export { pineFar, merge, paint, geoOf, leafy, pineGeo, broadGeo, bushGeo, scrubGeo, grassGeo };
+/* low ferns: sprigs fanned out from the middle */
+const fernGeo = (() => {
+  const P = [], Nn = [], U = [], K = [], q = cards(P, Nn, U, K);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4, c = cos(a), s = sin(a), l = 0.42 + rnd() * 0.25, h = 0.16 + rnd() * 0.2, w = l * 0.3;
+    q([c * 0.03, 0, s * 0.03], [c * l, h, s * l], [-s * w, 0.03, c * w], [c * 0.4, 0.9, s * 0.4], (u) => 0.45 + 0.55 * u);
+  }
+  return geoOf({ position: P, normal: Nn, uv: U, color: K });
+})();
+/* meadow flowers: stem and petals, coloured per clump */
+const flowerGeo = (() => {
+  const P = [], Nn = [], K = [], t = (a, b, c, k) => { for (const p of [a, b, c]) { P.push(...p); Nn.push(0, 1, 0); K.push(...k); } };
+  for (let f = 0; f < 4; f++) {
+    const x = (rnd() - 0.5) * 0.5, z = (rnd() - 0.5) * 0.5, h = 0.22 + rnd() * 0.22, g = [0.22, 0.34, 0.1];
+    t([x - 0.006, 0, z], [x + 0.006, 0, z], [x + 0.01, h, z], g); t([x, 0, z - 0.006], [x, 0, z + 0.006], [x, h, z + 0.01], g);
+    for (let i = 0; i < 6; i++) { const a = i * 1.047 + f, b = a + 0.8, r = 0.034; t([x, h, z], [x + cos(b) * r, h + 0.012, z + sin(b) * r], [x + cos(a) * r, h + 0.012, z + sin(a) * r], [1, 1, 1]); }
+    for (let i = 0; i < 4; i++) { const a = i * 1.571, b = a + 1.571, r = 0.011; t([x, h + 0.016, z], [x + cos(b) * r, h + 0.012, z + sin(b) * r], [x + cos(a) * r, h + 0.012, z + sin(a) * r], [1, 0.62, 0.1]); }
+  }
+  return geoOf({ position: P, normal: Nn, color: K });
+})();
+export { fernGeo, flowerGeo, pineFar, merge, paint, geoOf, leafy, pineGeo, broadGeo, bushGeo, scrubGeo, grassGeo };

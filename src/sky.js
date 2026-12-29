@@ -21,9 +21,12 @@ Object.assign(THREE.ShaderChunk, {
  vec3 applyHaze(vec3 c,vec3 vp){vec3 w=vp*mat3(viewMatrix);float L=length(w);vec3 d=w/L;
   float b=.012,k=.0019*uFD*exp(-max(cameraPosition.y-10.,0.)*.006);
   float t=d.y*b*L;float f=k*L*(abs(t)>.001?(1.-exp(-t))/t:1.);
+  vec3 p=cameraPosition+w;
+  // mist lies in the hollows
+  f+=(1.-exp(-L*.035))*.55*exp(-max(p.y+4.2,0.)*.62)*(.75+.25*sin(p.x*.11+uZone.w*.12)*sin(p.z*.09-uZone.w*.09));
   f=1.-exp(-min(f,2.6+uFD));c=mix(c,haze(d),f);
   // Fadeout: past the circle, colour drains away into pale fog
-  vec3 p=cameraPosition+w;float o=distance(p.xz,uZone.xy)-uZone.z;
+  float o=distance(p.xz,uZone.xy)-uZone.z;
   float wob=sin(p.x*.9+uZone.w)*.35+sin(p.z*1.1-uZone.w*.7)*.35;
   float g=smoothstep(-.4,5.,o+wob);float lum=dot(c,vec3(.3,.59,.11));
   c=mix(c,vec3(lum)*vec3(.92,.96,1.04),g*.96);
@@ -39,9 +42,31 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.08, 2600);
 const sun = new THREE.DirectionalLight(0xffffff, 5);
 sun.castShadow = true;
 scene.add(sun, sun.target);
-sun.shadow.bias = -0.0005;
-sun.shadow.normalBias = 0.05;
-Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 260 });
+/* Shadows come in two layers. The camp never moves, so its shadows are drawn once for the whole map.
+   People get a small map of their own, drawn every frame, so no frame costs more than another. */
+export const STILL = 1, MOVING = 2; // which layer a shadow caster belongs to
+Object.assign(sun.shadow.camera, { left: -84, right: 84, top: 48, bottom: -36, near: 1, far: 262 });
+sun.shadow.mapSize.set(4096, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06; sun.shadow.autoUpdate = false; sun.shadow.camera.layers.set(STILL);
+const sun2 = new THREE.DirectionalLight(0xffffff, 0);
+sun2.castShadow = true; scene.add(sun2, sun2.target);
+Object.assign(sun2.shadow.camera, { left: -26, right: 26, top: 13, bottom: -13, near: 1, far: 140 });
+sun2.shadow.mapSize.set(1024, 512); sun2.shadow.bias = -0.0008; sun2.shadow.normalBias = 0.03; sun2.shadow.camera.layers.set(MOVING);
+export function bakeShadows() { sun.target.position.set(0, 0, 0); sun.position.copy(SUN).multiplyScalar(130); sun.target.updateMatrixWorld(); sun.shadow.needsUpdate = true; }
+export function aimShadows(x, z) { // whole-pixel steps, so edges never crawl
+  const st = 0.4, X = Math.round(x / st) * st, Z = Math.round(z / st) * st;
+  sun2.target.position.set(X, 0, Z); sun2.position.copy(SUN).multiplyScalar(70).add(sun2.target.position); sun2.target.updateMatrixWorld();
+}
+{ // one sun lights everything; both shadow layers darken it
+  const C = THREE.ShaderChunk, a = C.lights_fragment_begin.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), end = '#pragma unroll_loop_end', b = C.lights_fragment_begin.indexOf(end, a) + end.length;
+  if (a < 0) throw new Error('Three.js changed its light shader');
+  const one = (i) => `getShadow( directionalShadowMap[ ${i} ], directionalLightShadows[ ${i} ].shadowMapSize, directionalLightShadows[ ${i} ].shadowIntensity, directionalLightShadows[ ${i} ].shadowBias, directionalLightShadows[ ${i} ].shadowRadius, vDirectionalShadowCoord[ ${i} ] )`;
+  C.lights_fragment_begin = C.lights_fragment_begin.slice(0, a) + `#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
+    getDirectionalLightInfo( directionalLights[ 0 ], directLight );
+    #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+    if ( receiveShadow ) { directLight.color *= ${one(0)}; directLight.color *= ${one(1)}; }
+    #endif
+    RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );` + C.lights_fragment_begin.slice(b);
+}
 const GN = `
 float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
