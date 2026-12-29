@@ -14,9 +14,10 @@ import { pollen, fireflies, uH } from './flecks.js';
 import { ctl, initInput, touch, release } from './input.js';
 import { sound, play, ambience } from './audio.js';
 import { hud } from './hud.js';
+import { stage, fit, full } from './stage.js';
 
 const $ = (i) => document.getElementById(i), view = $('view');
-const SAVE = { name: 'You', color: 0, skill: 0.42, sens: 1, q: 'High', mute: false };
+const SAVE = { size: 1, name: 'You', color: 0, skill: 0.42, sens: 1, q: 'High', mute: false };
 try { Object.assign(SAVE, JSON.parse(localStorage.getItem('fadeout') || '{}')); } catch {}
 const save = () => { try { localStorage.setItem('fadeout', JSON.stringify(SAVE)); } catch {} };
 document.title = NAME;
@@ -144,7 +145,7 @@ function moveCamera(p, dt, yaw, pitch) {
   camAt.y = max(camAt.y, groundHeight(camAt.x, camAt.z) + 0.16);
   shake *= exp(-dt * 7); const j = shake * 0.025;
   camera.position.copy(camAt); camera.rotation.set(pitch + (Math.random() - 0.5) * j, yaw + (Math.random() - 0.5) * j, 0, 'YXZ');
-  const base = camera.aspect < 1 ? 74 : 60, fov = base - aim * 5 + min(4, max(0, (p.speed || 0) - 3.5) * 2); camera.fov += (fov - camera.fov) * min(1, dt * 9); camera.updateProjectionMatrix();
+  const base = camera.aspect < 1 ? 74 : 58, fov = base - aim * 5 + min(4, max(0, (p.speed || 0) - 3.5) * 2); camera.fov += (fov - camera.fov) * min(1, dt * 9); camera.updateProjectionMatrix();
   camera.getWorldDirection(dir);
 }
 function menuCamera(dt) {
@@ -218,15 +219,23 @@ group('skill', SAVE.skill, (v) => (SAVE.skill = +v));
 group('quality', SAVE.q, (v) => { SAVE.q = post.q = v; quality(); });
 group('snd', SAVE.mute ? 'off' : 'on', (v) => (SAVE.mute = sound.muted = v === 'off'));
 $('name').value = SAVE.name; $('name').addEventListener('input', () => { SAVE.name = $('name').value.trim() || 'You'; save(); });
-$('sens').value = SAVE.sens; $('sens').addEventListener('input', () => { SAVE.sens = +$('sens').value; save(); });
+const dial = (id, key, lo, hi, step, f) => { // two big buttons are easier to hit than a slider
+  const [less, out, more] = $(id).children, show = () => { out.textContent = Math.round(SAVE[key] * 100) + '%'; less.disabled = SAVE[key] <= lo; more.disabled = SAVE[key] >= hi; f?.(); };
+  const by = (d) => () => { SAVE[key] = clamp(Math.round((SAVE[key] + d) * 100) / 100, lo, hi); show(); save(); };
+  less.addEventListener('click', by(-step)); more.addEventListener('click', by(step)); show();
+};
+dial('sens', 'sens', 0.4, 2, 0.1); dial('size', 'size', 0.8, 1.2, 0.1, () => { stage.size = SAVE.size; fit(); });
+$('sizeRow').hidden = !touch;
+const fsShow = () => document.querySelectorAll('.fs').forEach((b) => { b.hidden = !full.can || full.installed; b.lastChild.textContent = full.on ? 'Exit full screen' : 'Full screen'; });
+document.querySelectorAll('.fs').forEach((b) => b.addEventListener('click', () => (full.on ? full.leave() : full.enter())));
+for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, () => { fsShow(); relayout(); });
 sound.muted = SAVE.mute; post.q = SAVE.q; paintWord();
-$('help').textContent = touch ? 'Left thumb moves, right thumb aims. Hold fire next to a rock or tree to lean out and shoot. Best held sideways, with headphones.' : 'WASD move, mouse aim and fire, Space jump, C crouch, right click or G balloon, R reload. Hold fire next to a rock or tree to lean out.';
+$('help').textContent = touch ? 'Left thumb moves, right thumb aims. Hold fire beside a rock or tree to lean out and shoot.' + (!full.can && !full.installed && self === top ? ' For full screen, add this page to your Home Screen.' : '') : 'WASD move, mouse aim and fire, Space jump, C crouch, right click or G balloon, R reload. Hold fire beside a rock or tree to lean out.';
 document.body.classList.toggle('keys', !touch);
 
-async function fullscreen() { try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch {} }
 function begin(e) {
   e?.preventDefault(); $('name').blur(); sound.start();
-  if (touch) fullscreen(); // not every phone allows it, and the game plays either way
+  if (touch) full.enter(); // not every phone allows it, and the game plays either way
   start(true); go('play'); hud.say('Three lives', 'Stay in the colour. Be the last one left.', 2.6);
   if (!touch) { try { view.requestPointerLock()?.catch?.(() => {}); } catch {} }
 }
@@ -235,14 +244,18 @@ $('home').addEventListener('click', () => { start(false); go('menu'); });
 $('leave').addEventListener('click', () => { start(false); go('menu'); });
 $('watch').addEventListener('click', () => { watched = true; go('watch'); });
 ctl.pause = (only) => { if (mode === 'play') go('pause'); else if (mode === 'pause' && !only) resume(); };
-const resume = () => { sound.start(); go('play'); if (!touch) { try { view.requestPointerLock()?.catch?.(() => {}); } catch {} } };
+const resume = () => { if (touch) full.enter(); sound.start(); go('play'); if (!touch) { try { view.requestPointerLock()?.catch?.(() => {}); } catch {} } };
 $('bPause').addEventListener('click', () => (mode === 'watch' ? (hud.end(match, me), go('end')) : ctl.pause()));
 $('resume').addEventListener('click', resume);
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') ctl.pause(true); });
-const quality = () => { uH.value = resize(renderer); };
-addEventListener('resize', quality); initInput(view);
+const quality = () => { fit(); uH.value = resize(renderer); };
+// the keyboard also shrinks the page; leave the stage alone while a name is being typed
+let was = '';
+const relayout = () => { if (document.activeElement === $('name') && touch) return; const k = innerWidth + 'x' + innerHeight; if (k !== was) { was = k; quality(); } };
+addEventListener('resize', relayout); screen.orientation?.addEventListener?.('change', () => setTimeout(relayout, 250)); $('name').addEventListener('blur', () => setTimeout(relayout, 300));
+fsShow(); initInput(view);
 
-start(false); quality(); go('menu');
+start(false); was = innerWidth + 'x' + innerHeight; quality(); go('menu');
 // a small handle for tests and for poking at the game from the browser console
-window.fadeout = { hold: false, get match() { return match; }, get me() { return me; }, get mode() { return mode; }, get people() { return people; }, map, camera, ctl, renderer, begin, go, scene, tick, look(y, p) { lookYaw = y; lookPitch = p; }, step(n) { for (let i = 0; i < n; i++) tick(); acc = 0; }, render, post, quality };
+window.fadeout = { hold: false, get match() { return match; }, get me() { return me; }, get mode() { return mode; }, get people() { return people; }, map, camera, ctl, renderer, stage, begin, go, scene, tick, look(y, p) { lookYaw = y; lookPitch = p; }, step(n) { for (let i = 0; i < n; i++) tick(); acc = 0; }, render, post, quality };
 renderer.compileAsync(scene, camera).catch(() => {}).then(() => { $('load').classList.add('gone'); setTimeout(() => $('load').remove(), 600); requestAnimationFrame((t) => { last = t; loop(t); }); });

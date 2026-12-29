@@ -1,4 +1,5 @@
 // Everything drawn over the 3D view.
+import { stage } from './stage.js';
 import { ZONE, LIVES, MAP_R, GUN, FOG_GRACE } from './config.js';
 const $ = (i) => document.getElementById(i), esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const set = (e, k, v) => { if (e['_' + k] !== v) { e['_' + k] = v; e[k] = v; } };
@@ -18,13 +19,13 @@ export const hud = {
   feed(m, e) {
     const a = m.players[e.by], b = m.players[e.id], li = document.createElement('li'), n = (p) => `<b style="color:color-mix(in srgb,${p.color} 75%,white)">${esc(p.name)}</b>`;
     li.innerHTML = a ? `${n(a)} ${e.lives ? 'hit' : 'knocked out'} ${n(b)}` : `The fog ${e.lives ? 'caught' : 'took'} ${n(b)}`;
-    $('feed').append(li); li.onanimationend = () => li.remove(); while ($('feed').children.length > 4) $('feed').firstChild.remove();
+    $('feed').append(li); li.onanimationend = () => li.remove(); while ($('feed').children.length > 3) $('feed').firstChild.remove();
     setTimeout(() => li.remove(), 4600);
   },
   tagged() { const t = $('tick'); t.hidden = true; void t.offsetWidth; t.hidden = false; },
   from(angle, color) { const f = $('from'); f.hidden = false; f.style.transform = `rotate(${angle}rad)`; f.style.setProperty('--h', color); clearTimeout(this.ft); this.ft = setTimeout(() => (f.hidden = true), 1600); },
   goo(color) { // paint on your own mask
-    const w = (goo.width = Math.min(innerWidth, 900)), h = (goo.height = Math.round((w * innerHeight) / innerWidth));
+    const w = (goo.width = Math.min(stage.w, 900)), h = (goo.height = Math.round((w * stage.h) / stage.w));
     for (let i = 0; i < 9; i++) { const e = Math.random() < 0.5; blobs.push({ x: e ? (Math.random() < 0.5 ? Math.random() * 0.25 : 1 - Math.random() * 0.25) * w : Math.random() * w, y: (e ? Math.random() : Math.random() < 0.5 ? Math.random() * 0.2 : 1 - Math.random() * 0.2) * h, r: h * (0.05 + Math.random() * 0.13), c: color, t: 2.6 + Math.random(), s: Math.random() * 99, d: 0 }); }
   },
   update(m, me, dt, o) {

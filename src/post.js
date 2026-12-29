@@ -1,6 +1,7 @@
 // Film finish: glow, sun rays and colour, from Skidrush. Resolution follows how fast the phone is running.
 import * as THREE from 'three';
 import { max, floor, min, sm } from './util.js';
+import { stage } from './stage.js';
 import { scene, camera, SUN, SUNSET } from './sky.js';
 const tri = new THREE.Mesh(
   new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)),
@@ -58,7 +59,7 @@ let main, mips = [], rRT, scale = 1, avg = 16.7, calmFor = 0;
 export const QUALITY = { High: { pr: 1.7, sh: 2048, s: 4 }, Medium: { pr: 1.3, sh: 2048, s: 2 }, Low: { pr: 1, sh: 1024, s: 0 } };
 export const post = { q: 'High', grey: 0, flash: 0, get scale() { return scale; } };
 export function resize(renderer) {
-  const w = innerWidth, h = innerHeight, c = QUALITY[post.q], pr = min(devicePixelRatio || 1, c.pr) * scale;
+  const w = stage.w, h = stage.h, c = QUALITY[post.q], pr = min(devicePixelRatio || 1, c.pr) * scale;
   renderer.setPixelRatio(pr);
   renderer.setSize(w, h, false);
   const W = max(2, floor(w * pr)), H = max(2, floor(h * pr));

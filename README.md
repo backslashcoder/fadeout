@@ -23,9 +23,16 @@ Open the address marked **Network** on a phone that is on the same Wi-Fi, or the
 | Aim | Right thumb, or drag while firing | Mouse |
 | Fire | Hold the big button | Left click |
 | Balloon | Balloon button | Right click or G |
-| Jump, crouch, reload | Buttons | Space, C, R |
+| Jump, crouch | Buttons | Space, C |
+| Reload | Tap the paint counter | R |
+
+Aim speed and button size are in the pause menu.
 
 Stand next to a rock, tree or fallen trunk and hold fire: you lean out or stand up to shoot, then tuck back in.
+
+## Sideways and full screen
+
+The game always plays sideways. If a phone or app keeps the page upright, `src/stage.js` turns the whole game a quarter, so just hold the phone sideways with its top edge on the left. Pressing Play also asks the browser for full screen. A browser that refuses still gets the sideways game; on an iPhone, open your own hosted copy in Safari and add it to the Home Screen to hide the browser bars.
 
 ## Where things are
 
@@ -38,6 +45,7 @@ Stand next to a rock, tree or fallen trunk and hold fire: you lean out or stand 
 | `src/world.js`, `src/plants.js`, `src/textures.js`, `src/sky.js` | Scenery |
 | `src/people.js`, `src/paint.js` | Players and paint |
 | `src/post.js` | Glow, sun rays, colour, and automatic resolution |
+| `src/stage.js` | Sideways layout and full screen |
 | `src/input.js`, `src/hud.js`, `src/audio.js` | Controls, screens and sound |
 | `src/main.js` | Puts it together |
 

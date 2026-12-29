@@ -21,6 +21,8 @@
   },
   "homepage": "https://github.com/backslashcoder/fadeout#readme",
   "dependencies": {
+    "@fontsource/saira-condensed": "^6.0.1",
+    "@fontsource/saira-extra-condensed": "^6.0.1",
     "three": "^0.188.0"
   },
   "devDependencies": {
