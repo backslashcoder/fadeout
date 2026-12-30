@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Fadeout</title>
-<meta name="claude:search" content="Fadeout is a 3D third-person paintball game for the phone browser. The player hides behind rocks, trees and tents in a hilly forest camp at sunset and hunts three computer players. Everyone has three lives, and a shrinking circle drains the colour from everything outside it. Similar to a small battle royale or hide-and-seek shooter; plays with touch sticks or keyboard and mouse.">
+<meta name="claude:search" content="Fadeout is a 3D third-person paintball game for the phone browser. The player hides behind rocks, trees and tents in a hilly forest camp at sunset and hunts five computer players or joins friends in a room. Everyone starts with a pistol and three lives, finds rifles, shotguns and sniper guns, and a shrinking circle drains the colour from everything outside it. Similar to a small battle royale or hide-and-seek shooter; plays with touch sticks or keyboard and mouse.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#17161b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -20,6 +20,7 @@
 <canvas id="goo" aria-hidden="true"></canvas>
 
 <div id="hud" hidden>
+  <div id="scope" hidden><i></i><i></i><b></b></div>
   <div id="me"><div id="lives" role="img" aria-label="3 lives left"></div><ul id="rivals"></ul></div>
   <div id="circle"><b id="clock"></b><span id="say"></span></div>
   <div id="corner"><canvas id="map" width="220" height="220" aria-label="Map of the circle"></canvas><button id="bPause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14"/></svg></button></div>
@@ -27,17 +28,24 @@
   <div id="cross"><i></i><i></i><i></i><i></i></div><div id="tick" hidden></div><div id="blocked" hidden>Blocked</div>
   <div id="from" hidden><svg viewBox="0 0 200 200"><path d="M70 22 A84 84 0 0 1 130 22 L122 38 A66 66 0 0 0 78 38Z"/></svg></div>
   <div id="big" role="status"></div>
-  <button id="ammo" aria-label="Reload"><b id="mag">20</b><span id="res">40</span><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.100M19 3v5h-5"/></svg><i id="loading"><i></i></i></button>
+  <div id="guns"><button class="gun" data-i="1" aria-label="Gun 2"><svg viewBox="0 0 64 22"><path/></svg><span><b></b><small></small></span><i></i></button><button class="gun" data-i="2" aria-label="Gun 3"><svg viewBox="0 0 64 22"><path/></svg><span><b></b><small></small></span><i></i></button><button class="gun" data-i="0" aria-label="Gun 1"><svg viewBox="0 0 64 22"><path/></svg><span><b></b><small></small></span><i></i></button></div>
+  <button id="take" hidden><span>Take</span></button>
   <div id="pad">
     <button id="bFire" aria-label="Fire"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>
+    <button id="bFire2" hidden aria-label="Fire, left side"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>
+    <button id="bAim" aria-label="Aim"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v3M12 14v3M7 12h3M14 12h3"/></svg></button>
     <button id="bJump" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M5 13l7-7 7 7M5 19l7-7 7 7"/></svg></button>
     <button id="bCrouch" aria-label="Crouch"><svg viewBox="0 0 24 24"><path d="M5 6l7 7 7-7M5 19h14"/></svg></button>
     <button id="bBalloon" aria-label="Throw paint balloon"><svg viewBox="0 0 24 24"><path d="M12 3c4 0 7 3.200 7 7.200 0 4.200-4 7.800-7 7.800s-7-3.600-7-7.800C5 6.200 8 3 12 3zM12 18l-2 3h4z"/></svg><em id="lobs">2</em></button>
   </div>
   <div id="stick"><div id="knob"></div></div>
+  <div id="padBar"><b id="padName">Drag a button to move it</b>
+    <div id="padTools" hidden><span>Size</span><div class="dial" id="padSize"><button type="button" aria-label="Smaller">−</button><output></output><button type="button" aria-label="Larger">+</button></div><span>See-through</span><div class="dial" id="padFade"><button type="button" aria-label="Fainter">−</button><output></output><button type="button" aria-label="Clearer">+</button></div></div>
+    <div id="padMain"><button type="button" id="padLeft" aria-pressed="false">Left fire button</button><button type="button" id="padReset">Reset</button><button type="button" id="padDone">Done</button></div></div>
 </div>
 
 <section id="menu" class="screen" hidden>
+  <button class="fs" id="menuPad">Buttons</button>
   <button class="fs" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Full screen</span></button>
   <div class="panel">
     <h1 id="word" aria-label="Fadeout"></h1>
@@ -82,7 +90,7 @@
     <div class="field" id="sizeRow"><span id="bl">Buttons</span><div class="dial" id="size" role="group" aria-labelledby="bl"><button type="button" aria-label="Smaller">−</button><output></output><button type="button" aria-label="Larger">+</button></div></div>
     <div class="field"><span id="ql">Picture</span><div class="seg" id="quality" role="group" aria-labelledby="ql"><button type="button" data-v="High">High</button><button type="button" data-v="Medium">Medium</button><button type="button" data-v="Low">Low</button></div></div>
     <div class="field"><span id="nl">Sound</span><div class="seg" id="snd" role="group" aria-labelledby="nl"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
-    <button class="go" id="resume">Keep playing</button><button class="alt" id="leave">Leave match</button>
+    <button class="go" id="resume">Keep playing</button><button class="alt" id="move">Move buttons</button><button class="alt" id="leave">Leave match</button>
   </div>
 </section>
 

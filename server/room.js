@@ -4,7 +4,7 @@ import { createMap } from '../src/map.js';
 import { Match, blankInput } from '../src/sim.js';
 import { Bot } from '../src/bots.js';
 import { TICK, COLORS, BOT_NAMES, MAX_PLAYERS } from '../src/config.js';
-import { readCmd, packMine, packBody, packZone, packEvents } from '../src/wire.js';
+import { readCmd, packMine, packBody, packZone, packEvents, packLoot } from '../src/wire.js';
 
 let MAP = null;
 const HOLD = 180; // seconds a place is kept for someone who dropped out
@@ -93,7 +93,7 @@ export class RoomCore {
     for (const p of going) this.send(p, this.startMsg(p));
     this.news();
   }
-  startMsg(p) { return { k: 'start', seed: this.matchSeed, you: p.idx, players: this.list, t: this.match.time }; }
+  startMsg(p) { return { k: 'start', seed: this.matchSeed, you: p.idx, players: this.list, loot: packLoot(this.match.loot), t: this.match.time }; }
 
   // dt: real seconds since the last call
   update(dt) {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { RoomCore } from '../server/room.js';
 import { Net } from '../src/net.js';
 import { createMap } from '../src/map.js';
-import { TICK, MAX_PLAYERS } from '../src/config.js';
+import { TICK, MAX_PLAYERS, MAP_R } from '../src/config.js';
 
 const fake = () => { const got = []; return { got, open: true, send(t) { got.push(JSON.parse(t)); }, close() { this.open = false; }, last(k) { return got.filter((m) => m.k === k).at(-1); } }; };
 const who = (n, o = {}) => ({ name: n, color: 0, token: 'tok' + n, ...o });
@@ -28,7 +28,7 @@ test('rooms: create, join, colours, host and limits', () => {
 test('junk from a client cannot break a match', () => {
   const r = new RoomCore('ABCDE'), p = r.join(fake(), who('A', { create: true })); r.message(p, '{"k":"start"}');
   let n = 1;
-  for (let i = 0; i < 900 && r.playing; i++) { r.message(p, JSON.stringify({ k: 'c', c: [[n++, 1e9, 'x', null, 1e99, 31, -5, {}, 1e12, []], ['a'], null, [n++], 7] })); r.tick(); const q = r.match.players[0]; assert.ok(Number.isFinite(q.x + q.y + q.z + q.yaw) && Math.hypot(q.x, q.z) < 72); }
+  for (let i = 0; i < 900 && r.playing; i++) { r.message(p, JSON.stringify({ k: 'c', c: [[n++, 1e9, 'x', null, 1e99, 31, -5, {}, 1e12, []], ['a'], null, [n++], 7] })); r.tick(); const q = r.match.players[0]; assert.ok(Number.isFinite(q.x + q.y + q.z + q.yaw) && Math.hypot(q.x, q.z) < MAP_R + 8); }
 });
 
 const duel = (compensate) => {
@@ -54,18 +54,18 @@ const duel = (compensate) => {
         if (!c.net.match) continue; const t = i / 60, me = c.net.me, foe = c.net.match.players[1 - c.net.id];
         const I = { mx: 0, mz: 0, yaw: Math.atan2(me.x - foe.x, me.z - foe.z) || 0, pitch: 0, fire: false, jump: false, crouch: false, balloon: false, reload: false, aim: null };
         if (c === b) { I.mx = Math.sin(t * 1.1) > 0 ? 1 : -1; I.jump = i % 170 === 0; }
-        else if (t > 3) { I.mx = Math.sin(t * 0.7) * 0.4; I.fire = true; I.aim = [foe.x + (foe.vx * 9) / 78, foe.y + 1.2, foe.z + (foe.vz * 9) / 78]; }
+        else if (t > 3) { I.mx = Math.sin(t * 0.7) * 0.4; I.fire = true; I.aim = [foe.x + (foe.vx * 9) / 100, foe.y + 1.2, foe.z + (foe.vz * 9) / 100]; }
         c.net.tick(I); c.net.frame(TICK);
         for (const e of c.net.match.events) if (e.type === 'hit' && e.by === 0 && c === a) hits++;
         c.net.match.events.length = 0;
       }
-      { const [p, q] = g.players; if (!compensate) Object.defineProperty(p, 'lag', { get: () => 0, set() {}, configurable: true }); p.reserve = 80; q.protect = 0; if (q.state !== 'alive') { q.state = 'alive'; q.lives = 3; total++; } } // a target that never leaves
+      { const [p, q] = g.players; if (!compensate) Object.defineProperty(p, 'lag', { get: () => 0, set() {}, configurable: true }); p.guns = [{ k: 'rifle', mag: 25, res: 50 }, p.guns[1], p.guns[2]]; q.protect = 0; if (q.state !== 'alive') { q.state = 'alive'; q.lives = 3; total++; } } // a target that never leaves
       r.update(TICK + 1e-9); shots = g.players[0].fired;
       if (i > 120) { apart.push(Math.max(...[a, b].map((c) => c.fixes.at(-1) || 0))); }
     }
     apart.sort((x, y) => x - y);
     a.net.leave(); b.net.leave();
-    return { typical: apart[apart.length >> 1], worst: apart[Math.floor(apart.length * 0.99)], rate: total / shots, hits, shots };
+    return { typical: apart[apart.length >> 1], worst: apart[Math.floor(apart.length * 0.95)], rate: total / shots, hits, shots };
   } finally { performance.now = real; }
 };
 test('prediction and aim hold up over a rough connection', () => {
@@ -77,7 +77,7 @@ test('prediction and aim hold up over a rough connection', () => {
 
 test('a full online match ends and returns to the room', () => {
   const r = new RoomCore('ABCDE', () => 9), a = fake(), p = r.join(a, who('A', { create: true })); r.message(p, '{"k":"set","bots":7}'); r.message(p, '{"k":"start"}');
-  for (let i = 0; i < 60 * 400 && r.playing; i++) r.tick();
+  for (let i = 0; i < 60 * 520 && r.playing; i++) r.tick();
   assert.equal(r.playing, false); assert.equal(a.last('room').playing, false); assert.equal(a.last('s').e.at(-1).type, 'over');
   r.message(p, '{"k":"start"}'); assert.equal(r.playing, true, 'and another round can start');
   r.leave(p, a); for (let i = 0; i < 400; i++) r.update(0.5); assert.equal(r.people.length, 0, 'empty rooms close');

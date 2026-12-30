@@ -33,7 +33,14 @@ function tone(f, t, v, to, type = 'sine', f2 = f, wait = 0) {
 }
 const at = (p, ref) => (p ? spot(p, ref) : out), ok = () => AC && !muted;
 export const play = {
-  shot(p) { if (!ok()) return; const o = at(p, 7); hiss(1900, 0.09, p ? 1.1 : 0.42, 'bandpass', o, 500); tone(210, 0.08, p ? 0.7 : 0.3, o, 'triangle', 70); },
+  shot(p, k = 'pistol') { // every gun has its own voice: [hiss pitch, length, loudness, thump pitch, how far it carries]
+    if (!ok()) return;
+    const [f, t, v, b, far] = { pistol: [2100, 0.08, 0.9, 240, 7], smg: [2500, 0.055, 0.75, 260, 7], rifle: [1700, 0.1, 1.1, 180, 9], shotgun: [900, 0.24, 1.5, 95, 10], marksman: [1400, 0.17, 1.3, 140, 12], sniper: [1100, 0.34, 1.7, 80, 17] }[k] || [1900, 0.09, 1, 210, 7];
+    const o = at(p, far), m = p ? 1.1 : 0.4; hiss(f, t, v * m, 'bandpass', o, f * 0.25); tone(b, t * 1.1, v * m * 0.65, o, 'triangle', b * 0.33);
+    if (k === 'sniper') { hiss(500, 0.9, 0.35 * m, 'lowpass', o, 120); if (!p) tone(900, 0.05, 0.1, out, 'square', 500, 0.55), tone(700, 0.05, 0.1, out, 'square', 400, 0.8); }
+  },
+  swap() { if (!ok()) return; tone(620, 0.04, 0.12, out, 'square', 380); tone(900, 0.04, 0.1, out, 'square', 600, 0.12); },
+  head() { if (!ok()) return; tone(1320, 0.09, 0.22, out, 'sine'); tone(1760, 0.22, 0.24, out, 'sine', 1760, 0.07); },
   splat(p) { if (!ok()) return; const o = at(p, 3); hiss(1300, 0.12, 0.8, 'lowpass', o, 260); tone(330, 0.07, 0.25, o, 'sine', 120); },
   burst(p) { if (!ok()) return; const o = at(p, 7); hiss(1000, 0.4, 1.6, 'lowpass', o, 160); tone(150, 0.25, 0.9, o, 'sine', 50); },
   step(p, k, on) {

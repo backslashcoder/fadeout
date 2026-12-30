@@ -3,9 +3,9 @@
 import { Match } from './sim.js';
 import { TICK } from './config.js';
 import { lerp, wrapAngle, hypot, clamp, max, exp } from './util.js';
-import { packCmd, readCmd, readMine, readBody, readZone } from './wire.js';
+import { packCmd, readCmd, readMine, readBody, readZone, readLoot } from './wire.js';
 
-const OWN = new Set(['shot', 'throw', 'step', 'jump', 'land', 'drip', 'reload', 'empty']); // already shown when you did it
+const OWN = new Set(['shot', 'throw', 'step', 'jump', 'land', 'drip', 'reload', 'empty', 'swap']); // already shown when you did it
 const token = () => { try { return (sessionStorage.fadeoutId ??= Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)); } catch { return (token.v ??= Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)); } };
 
 export async function onlineHere() { // is there a room server behind this page?
@@ -45,6 +45,7 @@ export class Net {
   begin(m) {
     const g = (this.match = new Match(this.map, m.players, m.seed));
     g.replica = true; g.time = m.t; this.id = m.you; this.me = g.players[m.you]; this.me.bot = false; this.me.online = true;
+    readLoot(g.loot, m.loot);
     this.pend = []; this.out = []; this.n = 0; this.snaps = []; this.later = []; this.off = null; this.jit = 0; this.seen = m.t; this.err = { x: 0, y: 0, z: 0 }; this.first = true;
     this.on.start(g, this.me);
   }
@@ -56,7 +57,7 @@ export class Net {
     this.snaps.push({ t: m.t, p: m.p.map(readBody) }); if (this.snaps.length > 30) this.snaps.shift();
     for (const e of m.e) {
       if (e.id === this.id && OWN.has(e.type)) continue;
-      const mine = e.id === this.id || e.by === this.id || e.target === this.id || e.type === 'zone' || e.type === 'over';
+      const mine = e.id === this.id || e.by === this.id || e.target === this.id || e.type === 'zone' || e.type === 'over' || e.type === 'loot';
       this.later.push({ e, t: mine ? 0 : e.at_t });
     }
     readZone(g.zone, m.z); g.time = m.t;
@@ -98,12 +99,15 @@ export class Net {
       p.x = lerp(q.x, w.x, f) + (q.state === 'alive' ? q.vx * on : 0); p.y = lerp(q.y, w.y, f); p.z = lerp(q.z, w.z, f) + (q.state === 'alive' ? q.vz * on : 0);
       for (const n of ['vx', 'vz', 'pitch', 'crouch', 'lean', 'speed']) p[n] = lerp(q[n], w[n], f);
       p.yaw = q.yaw + wrapAngle(w.yaw - q.yaw) * f;
-      for (const n of ['side', 'protect', 'state', 'grounded', 'reload', 'lives', 'hits', 'place']) p[n] = q[n];
+      for (const n of ['side', 'protect', 'state', 'grounded', 'reload', 'lives', 'hits', 'place', 'scope']) p[n] = q[n];
+      if (p.guns[0].k !== q.gun) p.guns = [{ k: q.gun, mag: 1, res: 0 }, null, null];
       p.input.fire = q.fire;
     });
     this.later = this.later.filter(({ e, t }) => {
       if (t > this.seen) return true;
       if (e.q) { e.at = [e.q.x, e.q.y, e.q.z]; g.shots.push({ ...e.q, id: g.nextShot++ }); }
+      if (e.qs) { e.at = [e.qs[0].x, e.qs[0].y, e.qs[0].z]; for (const q of e.qs) g.shots.push({ ...q, id: g.nextShot++ }); }
+      if (e.type === 'loot') g.loot[e.spot].gun = e.k ? { k: e.k } : null;
       if (e.type === 'over') { g.over = true; g.winner = g.players[e.id]; const last = S.at(-1).p; g.players.forEach((p, j) => { p.place = last[j].place; p.lives = last[j].lives; p.hits = last[j].hits; }); }
       if (e.type === 'hit') { const p = g.players[e.id]; p.lives = e.lives; if (e.id !== this.id) p.state = 'down'; }
       g.events.push(e);

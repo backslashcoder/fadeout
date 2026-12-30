@@ -1,6 +1,6 @@
 # Fadeout
 
-A last-one-standing paint duel in a hill camp at sunset, played in the phone browser. Three lives each, and a circle that drains the colour from everything outside it.
+A last-one-standing paint duel in the hills at sunset, played in the phone browser. Everyone starts with a pistol and three lives, finds better guns on the way, and stays inside a circle that drains the colour from everything beyond it.
 
 Play with up to 8 friends through a room link, or practise against bots.
 
@@ -45,11 +45,29 @@ Either way you get an address ending in `workers.dev`. Open it, choose **Play wi
 | Move | Left thumb, push to the edge to run | WASD, Shift to walk |
 | Aim | Right thumb, or drag while firing | Mouse |
 | Fire | Hold the big button | Left click |
-| Balloon | Balloon button | Right click or G |
+| Aim closer, or use a scope | Aim button | Hold right click |
+| Change gun | Tap a gun slot | 1, 2, 3, Q or the wheel |
+| Swap for a gun on the ground | Take button | E |
+| Balloon | Balloon button | G |
 | Jump, crouch | Buttons | Space, C |
-| Reload | Tap the paint counter | R |
+| Reload | Tap the gun you hold | R |
 
-Aim speed and button size are in the pause menu.
+Walk over a gun to pick it up if you have a free slot. Aim speed and overall button size are in the pause menu.
+
+**Move buttons**, in the pause menu, or **Buttons** on the start screen, lets you drag every control where you want it, change its size and how see-through it is, and add a second fire button on the left. The layout is saved on that phone.
+
+## Guns
+
+| Gun | Kind | Good for |
+|---|---|---|
+| Sidekick | Pistol | What everyone starts with. Never runs out of spare paint |
+| Hornet | SMG | Fast and close |
+| Ranger | Rifle | Middle distance |
+| Thumper | Shotgun | Very close, eight balls a shot |
+| Falcon | Marksman rifle, 3x scope | Far |
+| Longshot | Sniper, 6x scope | Farthest. A headshot takes two lives, but the scope glints |
+
+Guns lie in and around tents and on the high ground. Every number is in `GUNS` in `src/config.js`.
 
 Stand next to a rock, tree or fallen trunk and hold fire: you lean out or stand up to shoot, then tuck back in.
 
@@ -63,7 +81,8 @@ The game always plays sideways. If a phone or app keeps the page upright, `src/s
 - Each player is one model, however many parts they have.
 - If a phone falls behind, `src/post.js` lowers the drawing resolution a little and sharpens the result. It climbs back when there is room.
 - On High, screens faster than 100 Hz are drawn at half their rate to keep the phone cool. Medium and Low use the full rate.
-- Things that hide players (bushes, tall grass, fog) are never thinned out, so no setting gives an advantage.
+- Only trees, rocks and bushes in view are drawn, with simpler models far away. The idea comes from [InstancedMesh2](https://github.com/agargaro/instanced-mesh).
+- Short grass gets sparser with distance. The tall grass and bushes people hide in stay the same at every picture setting, so no setting gives an advantage.
 
 Bark, leaf, grass and dirt pictures come from [EZ-Tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, under the MIT License. See `src/photos/README.md`.
 
@@ -80,6 +99,7 @@ Bark, leaf, grass and dirt pictures come from [EZ-Tree](https://github.com/dgree
 | `src/photos.js` | Photo textures |
 | `src/post.js` | Glow, sun rays, colour, and automatic resolution |
 | `src/stage.js` | Sideways layout and full screen |
+| `src/pad.js` | Moving and resizing the buttons |
 | `src/input.js`, `src/hud.js`, `src/audio.js` | Controls, screens and sound |
 | `src/net.js`, `src/wire.js` | The phone's side of online play, and the messages both sides share |
 | `server/room.js`, `server/worker.js` | Rooms and online matches, and the part that plugs them into Cloudflare |

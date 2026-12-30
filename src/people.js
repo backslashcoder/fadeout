@@ -35,9 +35,24 @@ part('fore', [tube([[0.0, -0.03], [0.052, 0], [0.054, 0.06], [0.04, 0.19], [0.03
 part('thigh', [tube([[0.0, -0.05], [0.09, -0.02], [0.1, 0.08], [0.084, 0.26], [0.066, L.thigh], [0, L.thigh + 0.04]])], [[box(0.115, 0.15, 0.07, 0, L.thigh, -0.045), GREY], [box(0.09, 0.05, 0.03, 0, L.thigh, -0.085), DARK]]);
 part('shin', [tube([[0.0, -0.04], [0.064, 0], [0.07, 0.1], [0.054, 0.28], [0.052, 0.33]])], [[tube([[0.052, 0.27], [0.066, 0.29], [0.06, L.shin - 0.02], [0.05, L.shin + 0.02]], 14), TAN]]);
 part('boot', null, [[box(0.105, 0.1, 0.26, 0, 0.055, -0.055), TAN], [box(0.112, 0.035, 0.29, 0, 0.012, -0.06), DARK], [box(0.075, 0.05, 0.1, 0, 0.11, -0.03, 0.35), TAN]]);
-part('gun', null, [[box(0.045, 0.075, 0.26, 0, 0, -0.02), GREY], [cyl(0.0125, 0.36, 0, 0.018, -0.32, PI / 2), DARK], [cyl(0.019, 0.1, 0, 0.018, -0.18, PI / 2), MID], [cyl(0.016, 0.05, 0, 0.018, -0.49, PI / 2), DARK],
-  [box(0.032, 0.115, 0.045, 0, -0.085, 0.06, -0.25), DARK], [box(0.03, 0.09, 0.035, 0, -0.07, -0.13), DARK], [cyl(0.04, 0.2, 0, -0.045, 0.21, PI / 2 + 0.12), 0x3a3f45], [box(0.02, 0.02, 0.1, 0, 0.05, 0), DARK]],
-  [ball(0.068, 0, 0.125, 0.0, 0.85, 0.78, 1.35), cyl(0.02, 0.06, 0, 0.062, 0)]);
+
+/* the guns: each points along -z, with the trigger hand at the origin's rear. `fore` is where the other hand goes. */
+const WOOD = 0x6b4527, OLIVE = 0x4b5138, SAND = 0x8a7a58;
+const hop = (y, z, k) => [ball(0.068 * k, 0, y, z, 0.85, 0.78, 1.35), cyl(0.02 * k, 0.05, 0, y - 0.055 * k, z)];
+const grip = (z = 0.06) => [box(0.032, 0.115, 0.045, 0, -0.085, z, -0.25), DARK];
+const tube2 = (r, h, y, z, k) => [cyl(r, h, 0, y, z, PI / 2), k];
+const scopeOn = (y, z, l, r) => [tube2(r, l, y, z, DARK), tube2(r * 1.35, l * 0.22, y, z - l * 0.46, DARK), tube2(r * 1.2, l * 0.16, y, z + l * 0.46, DARK), [box(0.014, 0.03, 0.03, 0, y - r - 0.01, z - l * 0.2), GREY], [box(0.014, 0.03, 0.03, 0, y - r - 0.01, z + l * 0.2), GREY], [cyl(r * 0.5, 0.02, 0, y + r, z), GREY]];
+const MODELS = {
+  pistol: { fore: [0.012, -0.1, 0.07], g: [[box(0.034, 0.046, 0.2, 0, 0.014, -0.05), MID], tube2(0.011, 0.06, 0.016, -0.17, DARK), [box(0.03, 0.03, 0.15, 0, -0.022, -0.03), DARK], grip(0.04), [box(0.012, 0.03, 0.05, 0, -0.045, -0.02), DARK]], t: [cyl(0.016, 0.1, 0, 0.052, -0.05, PI / 2), box(0.036, 0.02, 0.03, 0, 0.014, 0.03)] },
+  smg: { fore: [0, -0.09, -0.12], g: [[box(0.05, 0.085, 0.25, 0, 0, -0.03), GREY], tube2(0.014, 0.12, 0.01, -0.21, DARK), tube2(0.024, 0.08, 0.01, -0.2, MID), grip(), [box(0.03, 0.09, 0.035, 0, -0.075, -0.12), DARK], tube2(0.026, 0.15, -0.02, 0.17, 0x3a3f45), [box(0.02, 0.05, 0.02, 0, -0.03, 0.26), DARK]], t: [...hop(0.11, -0.01, 0.85), box(0.053, 0.016, 0.12, 0, 0.02, -0.05)] },
+  rifle: { fore: [0, -0.09, -0.15], g: [[box(0.045, 0.075, 0.26, 0, 0, -0.02), GREY], tube2(0.0125, 0.36, 0.018, -0.32, DARK), tube2(0.022, 0.18, 0.018, -0.22, OLIVE), tube2(0.016, 0.05, 0.018, -0.49, DARK), grip(), [box(0.03, 0.1, 0.045, 0, -0.08, -0.07, 0.2), DARK], tube2(0.04, 0.2, -0.045, 0.21, 0x3a3f45), [box(0.02, 0.03, 0.1, 0, 0.05, -0.04), DARK]], t: [...hop(0.125, 0.02, 1), cyl(0.024, 0.03, 0, 0.018, -0.33, PI / 2)] },
+  shotgun: { fore: [0, -0.05, -0.27], g: [[box(0.05, 0.075, 0.22, 0, 0, 0), GREY], tube2(0.021, 0.5, 0.024, -0.34, DARK), tube2(0.016, 0.42, -0.02, -0.3, MID), [box(0.052, 0.05, 0.15, 0, -0.018, -0.29), WOOD], grip(), [box(0.04, 0.085, 0.24, 0, -0.045, 0.21, 0.16), WOOD], [box(0.042, 0.1, 0.02, 0, -0.065, 0.33, 0.16), DARK]], t: [cyl(0.026, 0.04, 0, 0.024, -0.55, PI / 2), box(0.054, 0.03, 0.1, 0, 0.012, 0.01)] },
+  marksman: { fore: [0, -0.07, -0.18], g: [[box(0.044, 0.075, 0.3, 0, 0, -0.03), OLIVE], tube2(0.0125, 0.46, 0.016, -0.4, DARK), tube2(0.021, 0.2, 0.016, -0.26, OLIVE), tube2(0.018, 0.07, 0.016, -0.62, DARK), grip(), [box(0.032, 0.09, 0.05, 0, -0.075, -0.07), DARK], [box(0.034, 0.075, 0.2, 0, -0.03, 0.22), OLIVE], [box(0.036, 0.1, 0.02, 0, -0.035, 0.32), DARK], ...scopeOn(0.078, -0.02, 0.17, 0.018)], t: [cyl(0.024, 0.035, 0, 0.016, -0.4, PI / 2), box(0.047, 0.02, 0.09, 0, -0.005, 0.05)] },
+  sniper: { fore: [0, -0.06, -0.22], g: [[box(0.046, 0.07, 0.36, 0, 0, -0.05), SAND], tube2(0.014, 0.66, 0.018, -0.54, DARK), tube2(0.022, 0.09, 0.018, -0.88, DARK), [box(0.04, 0.045, 0.26, 0, -0.012, -0.3), SAND], grip(), [box(0.034, 0.07, 0.055, 0, -0.065, -0.08), DARK], [box(0.038, 0.06, 0.24, 0, -0.012, 0.24), SAND], [box(0.036, 0.045, 0.14, 0, 0.035, 0.24), SAND], [box(0.04, 0.12, 0.022, 0, -0.025, 0.36), DARK], [cyl(0.008, 0.2, -0.02, -0.04, -0.38, PI / 2), DARK], [cyl(0.008, 0.2, 0.02, -0.04, -0.38, PI / 2), DARK], [box(0.05, 0.012, 0.012, 0.04, 0.01, 0.06), MID], ...scopeOn(0.09, -0.03, 0.27, 0.023)], t: [cyl(0.024, 0.05, 0, 0.018, -0.62, PI / 2), box(0.049, 0.02, 0.1, 0, 0.004, 0.1)] },
+};
+export const GUNGEO = Object.fromEntries(Object.entries(MODELS).map(([k, { g, t }]) => [k, merge([...g.map(([q, c]) => [paint(q, c), 1]), ...t.map((q) => [paint(q, 0xffffff), 2])].map(([q, kind]) => {
+  q = q.index ? q.toNonIndexed() : q; q.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count).fill(kind), 1)); return q;
+}))]));
 
 /* A whole player is one model with a bone per part, so eight players cost eight draws, not two hundred.
    Each vertex knows what it is made of: 0 camouflage, 1 gear, 2 team colour, 3 goggle lens. */
@@ -47,11 +62,11 @@ const skin = (g, bone) => {
   for (let i = 0; i < n; i++) { I[i * 4] = bone; W[i * 4] = 1; }
   g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); return g;
 };
-const BODYGEO = merge(BONES.flatMap((n, bone) => [[G[n].c, 0], [G[n].g, 1], [G[n].t, 2], ...(n === 'head' ? [[G.lens.g, 3]] : [])].filter(([g]) => g).map(([g, kind]) => {
+const BODYGEO = merge(BONES.slice(0, 13).flatMap((n, bone) => [[G[n].c, 0], [G[n].g, 1], [G[n].t, 2], ...(n === 'head' ? [[G.lens.g, 3]] : [])].filter(([g]) => g).map(([g, kind]) => {
   g = skin(kind === 1 ? g.clone() : paint(g.clone(), 0xffffff), bone);
   g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(kind), 1)); return g;
 })));
-const cloth = (team, glow) => {
+export const cloth = (team, glow) => {
   const m = new THREE.MeshStandardMaterial({ map: camoTex, normalMap: clothN, normalScale: new THREE.Vector2(0.6, 0.6), vertexColors: true, roughness: 0.9, envMapIntensity: 0.75 }), base = m.onBeforeCompile;
   m.onBeforeCompile = function (s) {
     base.call(this, s); Object.assign(s.uniforms, { uTeam: { value: team }, uGlow: glow });
@@ -92,6 +107,7 @@ export class Person {
     this.pelvis = B[0]; this.torso = B[1]; this.head = B[2]; this.arms = [[B[3], B[4]], [B[5], B[6]]]; this.legs = [[B[7], B[8], B[9]], [B[10], B[11], B[12]]]; this.gun = B[13];
     const bones = new THREE.Skeleton(B, B.map(() => new THREE.Matrix4())), wear = (g, m) => { const q = new THREE.SkinnedMesh(g, m); q.bind(bones, new THREE.Matrix4()); q.frustumCulled = false; q.receiveShadow = true; this.root.add(q); return q; };
     this.body = wear(BODYGEO, cloth(this.color, this.glow)); this.body.castShadow = true; this.body.layers.enable(MOVING);
+    this.arm = new THREE.Mesh(GUNGEO.pistol, this.body.material); this.arm.castShadow = this.arm.receiveShadow = true; this.arm.layers.enable(MOVING); this.arm.frustumCulled = false; this.gun.add(this.arm); this.holds = 'pistol'; this.raise = 0;
     // room for paint marks, filled in as hits land
     const g = new THREE.BufferGeometry(), n = MARKS * 6;
     for (const [k, w] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3], ['skinIndex', 4], ['skinWeight', 4]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * w), w));
@@ -140,12 +156,15 @@ export class Person {
     const neck = at(0, 0.5, 0);
     this.head.position.copy(neck); this.head.rotation.set(p.pitch * 0.75 - 0.04, 0, -p.lean * 0.16 - 0.1 * p.side * (1 - run));
 
+    const kind = p.guns[p.slot]?.k || 'pistol';
+    if (kind !== this.holds) { this.holds = kind; this.arm.geometry = GUNGEO[kind]; this.fresh = 1; }
+    this.fresh = max(0, (this.fresh || 0) - dt * 2.6); this.raise += ((p.scope ? 1 : 0) - this.raise) * min(1, dt * 12);
     // marker held at the shoulder, lowered while sprinting or reloading
-    const low = max(run * 0.75 * (p.input?.fire ? 0 : 1), p.reload > 0 ? 0.8 : 0), s = p.side;
-    const g = V(neck.x + s * 0.13, neck.y - 0.045 - low * 0.2, neck.z - 0.27 + this.kick * 0.05).add(V(0, sin(p.pitch) * 0.24, (1 - cos(p.pitch)) * 0.15));
+    const low = max(run * 0.75 * (p.input?.fire ? 0 : 1), p.reload > 0 ? 0.8 : 0, this.fresh), s = p.side, up = this.raise * (1 - low);
+    const g = V(neck.x + s * (0.13 - up * 0.075), neck.y - 0.045 + up * 0.05 - low * 0.2, neck.z - 0.27 + this.kick * 0.05).add(V(0, sin(p.pitch) * 0.24, (1 - cos(p.pitch)) * 0.15));
     if (p.reload > 0) g.y += sin(this.breath * 5) * 0.012;
     this.gun.position.copy(g); this.gun.rotation.order = 'YXZ'; this.gun.rotation.set(p.pitch - low * 0.55 + this.kick * 0.05, low * 0.65 * s, 0); this.gun.updateMatrix();
-    const grips = [V(0, -0.1, 0.09).applyMatrix4(this.gun.matrix), V(0, -0.09, -0.13).applyMatrix4(this.gun.matrix)];
+    const grips = [V(0, -0.1, 0.09).applyMatrix4(this.gun.matrix), V(...MODELS[kind].fore).applyMatrix4(this.gun.matrix)];
     [-1, 1].forEach((k, i) => { // left, right
       const sh = at(k * 0.195, 0.375, 0), to = grips[k === s ? 0 : 1], u = this.arms[i];
       to.addScaledVector(V().subVectors(to, sh).normalize(), -0.06);

@@ -45,13 +45,13 @@ scene.add(sun, sun.target);
 /* Shadows come in two layers. The camp never moves, so its shadows are drawn once for the whole map.
    People get a small map of their own, drawn every frame, so no frame costs more than another. */
 export const STILL = 1, MOVING = 2; // which layer a shadow caster belongs to
-Object.assign(sun.shadow.camera, { left: -84, right: 84, top: 48, bottom: -36, near: 1, far: 262 });
-sun.shadow.mapSize.set(4096, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06; sun.shadow.autoUpdate = false; sun.shadow.camera.layers.set(STILL);
+Object.assign(sun.shadow.camera, { left: -132, right: 132, top: 66, bottom: -50, near: 1, far: 420 });
+sun.shadow.mapSize.set(4096, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.09; sun.shadow.autoUpdate = false; sun.shadow.camera.layers.set(STILL);
 const sun2 = new THREE.DirectionalLight(0xffffff, 0);
 sun2.castShadow = true; scene.add(sun2, sun2.target);
 Object.assign(sun2.shadow.camera, { left: -26, right: 26, top: 13, bottom: -13, near: 1, far: 140 });
 sun2.shadow.mapSize.set(1024, 512); sun2.shadow.bias = -0.0008; sun2.shadow.normalBias = 0.03; sun2.shadow.camera.layers.set(MOVING);
-export function bakeShadows() { sun.target.position.set(0, 0, 0); sun.position.copy(SUN).multiplyScalar(130); sun.target.updateMatrixWorld(); sun.shadow.needsUpdate = true; }
+export function bakeShadows() { sun.target.position.set(0, 0, 0); sun.position.copy(SUN).multiplyScalar(200); sun.target.updateMatrixWorld(); sun.shadow.needsUpdate = true; }
 export function aimShadows(x, z) { // whole-pixel steps, so edges never crawl
   const st = 0.4, X = Math.round(x / st) * st, Z = Math.round(z / st) * st;
   sun2.target.position.set(X, 0, Z); sun2.position.copy(SUN).multiplyScalar(70).add(sun2.target.position); sun2.target.updateMatrixWorld();

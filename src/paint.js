@@ -6,7 +6,7 @@ import { splatTex, dripTex } from './textures.js';
 import { uH } from './flecks.js';
 
 const O = new THREE.Object3D(), C = new THREE.Color(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), S = new THREE.Vector3();
-const N = 260;
+const N = 420;
 const layer = (map) => {
   const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ map, alphaTest: 0.45, roughness: 0.2, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide, envMapIntensity: 0.9 }), N);
   m.setColorAt(0, C.set('#fff')); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.userData.n = 0;
@@ -25,7 +25,7 @@ export function stain(at, n, color, size) {
 export function clearPaint() { for (const m of [flat, drips]) { m.count = 0; m.userData.n = 0; } parts.forEach((p) => (p.l = 0)); }
 
 /* shots */
-const B = 64, balls = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshStandardMaterial({ roughness: 0.15, emissive: 0xffffff, emissiveIntensity: 0.0 }), B);
+const B = 180, balls = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshStandardMaterial({ roughness: 0.15, emissive: 0xffffff, emissiveIntensity: 0.0 }), B);
 balls.material.onBeforeCompile = ((f) => function (s) { f.call(this, s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vColor.rgb*.9;'); })(THREE.Material.prototype.onBeforeCompile);
 balls.setColorAt(0, C); balls.frustumCulled = false; balls.count = 0; scene.add(balls);
 export function drawShots(shots, lag) {
@@ -34,7 +34,7 @@ export function drawShots(shots, lag) {
     const q = shots[i];
     O.position.set(q.x - q.vx * lag, q.y - q.vy * lag, q.z - q.vz * lag);
     O.lookAt(O.position.x + q.vx, O.position.y + q.vy, O.position.z + q.vz);
-    q.balloon ? O.scale.set(0.13, 0.13, 0.16) : O.scale.set(0.028, 0.028, 0.34);
+    q.balloon ? O.scale.set(0.13, 0.13, 0.16) : q.k === 'sniper' ? O.scale.set(0.03, 0.03, 1.1) : q.k === 'shotgun' ? O.scale.set(0.022, 0.022, 0.13) : O.scale.set(0.027, 0.027, 0.36);
     O.updateMatrix(); balls.setMatrixAt(i, O.matrix); balls.setColorAt(i, C.set(q.color));
   }
   balls.count = n; balls.instanceMatrix.needsUpdate = true; balls.instanceColor.needsUpdate = true;
